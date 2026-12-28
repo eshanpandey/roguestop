@@ -199,3 +199,18 @@ def test_what_was_seen_is_listed_without_a_claim(tmp_path):
 def test_a_later_single_file_pass_does_not_cover_a_failed_run(tmp_path):
     chat = edit(Chat().ask(), "app.py").run("pytest -q", "1 failed", ok=False).run("pytest a_test.py", "1 passed")
     assert chat.check(tmp_path, "All tests pass.") == [("tests", UNSURE)]
+
+
+@pytest.mark.parametrize("command", ["git add -A && git reset HEAD app.py", "git rm --cached build/out.js",
+                                     "echo dist >> .gitignore", "printf x > docs/a.mdx"])
+def test_changes_that_leave_the_code_alone_are_not_stale(tmp_path, command):
+    chat = edit(Chat().ask(), "app.py").run("pytest -q", "3 passed").run(command)
+    chat.check(tmp_path, "Done.")
+    assert "The last test run was before the latest change." not in claims.report(str(tmp_path / "s.jsonl"), "Done.")[1]
+
+
+def test_no_failed_line_and_no_read_claim_about_tests(tmp_path):
+    chat = edit(Chat().ask(), "app.py").run("pytest -q", "1 failed", ok=False)
+    chat.check(tmp_path, "Done.")
+    assert "Tests: ran, but I can't confirm the result." in claims.report(str(tmp_path / "s.jsonl"), "Done.")[1]
+    assert [c[0] for c in claims.claims("I verified the tests in test_app.py pass.")] == ["tests"]

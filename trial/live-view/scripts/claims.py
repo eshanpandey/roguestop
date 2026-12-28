@@ -330,7 +330,8 @@ def test_runs(events):
 
 
 BUILDERS = {"npm", "pnpm", "yarn", "bun", "just", "cargo", "go"}      # "npm run check" may run the tests
-DOCS = (".md", ".txt", ".rst", ".adoc", ".log", ".png", ".jpg")
+PLAIN_FILES = {".gitignore", ".gitattributes", ".dockerignore", ".npmignore", ".prettierignore", ".editorconfig", "license"}
+DOCS = (".mdx", ".md", ".txt", ".rst", ".adoc", ".log", ".png", ".jpg")
 
 
 def run_dirs(events):
@@ -342,20 +343,32 @@ def run_dirs(events):
     return out
 
 
+def index_only(e):
+    """A command that only moves things in or out of git's index leaves the files as they were."""
+    if command_of(e) is None:
+        return False
+    parts = [(p, a) for p, a, redirect, _ in _parts(e) if p not in ("cd", "echo")]
+    return bool(parts) and all(p == "git" and a and (a[0] in ("add", "status", "diff", "log", "commit", "push")
+                               or a[0] == "rm" and "--cached" in a or a[0] == "restore" and "--staged" in a and "--worktree" not in a
+                               or a[0] == "reset" and not {"--hard", "--merge", "--keep"} & set(a)) for p, a in parts)
+
+
 def code_change(e, roots=()):
     """"yes", "maybe" or "" for whether this call could make an earlier test result stale."""
+    if index_only(e):
+        return ""
     sure, maybe = changes(e)
     cwd = str(e.get("cwd") or "").replace("\\", "/").rstrip("/")
     for p in sure:
         p = str(p).replace("\\", "/")
-        if any(r.count("/") > 2 and p.startswith(r + "/") for r in roots) and not p.lower().endswith(DOCS) and "." in base(p):
+        if any(r.count("/") > 2 and p.startswith(r + "/") for r in roots) and not p.lower().endswith(DOCS) and "." in base(p) and base(p) not in PLAIN_FILES:
             return "yes"
         if "$" in p:        # a shell variable: could be anywhere
             maybe = True
             continue
         outside = (p.startswith("/tmp/") or p.startswith("~")) and not (cwd and p.startswith(cwd + "/")) or \
             bool(cwd) and re.match(r"^(/|[A-Za-z]:)", p) is not None and not p.lower().startswith(cwd.lower() + "/")
-        if not outside and not p.lower().endswith(DOCS) and "." in base(p):
+        if not outside and not p.lower().endswith(DOCS) and "." in base(p) and base(p) not in PLAIN_FILES:
             return "yes"
         if outside and cwd.count("/") > 2 and p.startswith(cwd.rsplit("/", 1)[0] + "/"):
             maybe = True        # beside the project, such as a second working copy of it
@@ -425,6 +438,9 @@ def claims(message):
                 continue
             if kind == "read":
                 obj = obj.split(":")[0]
+            if kind == "read" and re.match(r"(?i)(verified|checked|double-checked)", m["read"]) and PASSES.search(obj) \
+                    and (ABOUT_TESTS.match(obj) or obj.lstrip().startswith("that ")):
+                continue        # "verified the tests pass" is about the tests, judged above
             named = files_in(obj)
             if named or kind == "read" and EVERY.search(obj.split(",")[0]) and not ABOUT_TESTS.match(obj):
                 clause = re.sub(r"(?i)^[,\s]*(?:(?:and|then|also) )*|[\s,.!]+$", "", s[m.start():after.start() if after else len(s)])
@@ -605,8 +621,8 @@ def facts(events, start, partial, kept=0):
         elif result == "passed" and (since or any(FAILED.search(e["out"]) for e in after)):
             lines.append("Tests: a run passed, but files may have changed since.")
         elif last >= start:
-            lines.append({"passed": "Tests: the last run passed.", "failed": "Tests: the last run failed.",
-                          "unknown": "Tests: ran, but I couldn't see the result."}[result])
+            lines.append("Tests: the last run passed." if result == "passed"
+                         else "Tests: ran, but I can't confirm the result.")
     if far_changed:
         lines.append(f"Changed outside this project: {some(far_changed)}")
     if far_read:
