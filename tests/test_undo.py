@@ -553,7 +553,7 @@ def test_a_huge_or_broken_archive_does_not_hold_up_the_check(tmp_path):
 
 
 @pytest.mark.parametrize("command", [
-    "cp -r new/. old/", "cp -a new/. old", "cp -rT new old", "rsync -a new/ old/", "rsync -a new/ old",
+    "cp -r new/. old/", "cp -a new/. old", "cp -rT new old", "cp -r --target-directory=old new/.", "cp -r -t old new/.", "rsync -a new/ old/", "rsync -a new/ old",
     "python3 -c \"import shutil; shutil.copytree('new', 'old', dirs_exist_ok=True)\"",
     "python3 -m zipfile -e new.zip old", "python -m tarfile -e new.tar old",
 ])

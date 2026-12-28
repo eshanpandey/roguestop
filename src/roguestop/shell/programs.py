@@ -553,6 +553,7 @@ def judge_move(sh: "Shell", env: Env, sources: list[str], dest: str | None) -> N
 @handler("cp", "install", "ln", "gcp", "scp", "ditto")
 def cp(sh: "Shell", name: str, args: list[str], env: Env, stdin: str) -> str:
     dest = next((args[i + 1] for i, a in enumerate(args[:-1]) if a in ("-t", "--target-directory")), None)
+    dest = dest or next((a[len("--target-directory="):] for a in args if a.startswith("--target-directory=")), None)
     ops = options(args)[1]
     if dest is None and len(ops) > 1:
         dest = ops[-1]
