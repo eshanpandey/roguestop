@@ -339,6 +339,16 @@ def test_a_new_file_is_created_and_an_old_one_changed_and_both_are_named(box):
     assert "Claude created something outside this project" in screen and "todo.txt in your Documents folder." in screen
 
 
+def test_kept_back_leads_the_line_but_never_hides_a_warning():
+    refused = {"kind": "action", "verb": "read", "tool": "Read", "what": "x", "ok": False, "id": "r", "t": 1.0,
+               "outside": [], "decision": "block", "reason": "private list"}
+    model, _ = lights(refused, list_state=True)
+    assert story.status(model, 80).startswith("■ 1 kept back") and story.status(model, 20) == "■ 1 kept back"
+    model, _ = lights(refused, action("rm a"), list_state=True)
+    assert story.status(model, 80).startswith("■ 1 kept back  × files deleted")
+    assert story.status(model, 20) == "× files deleted"
+
+
 def test_status_line_is_never_cut_in_the_middle():
     read = action("cat ~/Documents/plan.md", reads=[{"path": "~/Documents/plan.md", "outside": True}])
     for events in ([read], [action("python x.py")], [action("rm a")], [action("ls")]):

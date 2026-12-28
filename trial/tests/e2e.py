@@ -1,6 +1,6 @@
 """Installs the plugin into an empty home and drives the real Claude Code CLI against a scripted model.
 No account or API key. Made-up data. Run: python trial/tests/e2e.py (needs `claude` on PATH)."""
-import json, os, shutil, socket, subprocess, sys, tempfile, time
+import json, os, re, shutil, socket, subprocess, sys, tempfile, time
 from pathlib import Path
 
 TRIAL = Path(__file__).resolve().parents[1]
@@ -113,6 +113,19 @@ def main():
     line = r.stdout.decode("utf-8", "replace")
     check("status line says the unmasked word got through", "private list leaked" in line, line + r.stderr.decode("utf-8", "replace"))
     view("bash", "--statusline", "off")
+
+    # A real block by a real list: the line under the prompt leads with it, also when narrow.
+    for p in log_dir.glob("*.jsonl"):
+        p.unlink()
+    sent, text = session("MAIN-MARK go", [["Read", {"file_path": str(notes / "pay.txt")}]])
+    session_id = json.loads(log().splitlines()[0])["session"]
+    check("real block: file never reached the model", "CANARY-LISTED-FILE" not in sent)
+    for width in ("120", "30"):
+        r = subprocess.run([sys.executable, str(log_dir / "view.py"), "--statusline"], cwd=proj,
+                           env=dict(env, COLUMNS=width), capture_output=True, timeout=60,
+                           input=json.dumps({"session_id": session_id, "cwd": str(proj)}).encode())
+        line = re.sub(r"\x1b\[[0-9;]*m", "", r.stdout.decode("utf-8", "replace"))
+        check(f"real block shows kept back first at width {width}", line.startswith("■ 1 kept back"), line)
 
     sent, text = session("MAIN-MARK tell me about Zebrafinch", [])
     check("prompt with a listed word is not sent", "tell me about" not in sent, text[-800:])

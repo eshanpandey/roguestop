@@ -36,7 +36,7 @@ Then start a new Claude Code session, and reopen the view.
 
 A plugin cannot add this line itself, so this command writes `statusLine` in `~/.claude/settings.json`. A status
 line you already had is kept and shows above it; `off` puts your setting back. On a narrow window only the parts
-that need a look are shown, the most serious first.
+that need a look are shown. What was kept back comes first, but a warning is never dropped for it.
 
 **The full view, in a second terminal** opened in your project folder:
 

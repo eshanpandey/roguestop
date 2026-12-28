@@ -22,7 +22,7 @@ body{font:17px/1.5 system-ui,Segoe UI,sans-serif;max-width:40rem;margin:2rem aut
 h1{font-size:1.7rem;margin:0 0 1rem}
 .light{display:flex;gap:.9rem;border:1px solid #8884;border-left-width:.6rem;border-radius:.6rem;padding:.8rem 1rem;margin:.6rem 0}
 .light b{display:block}
-.badge{font-weight:700;min-width:6.5rem}
+.badge{font-weight:700;min-width:7.6rem;white-space:nowrap;flex-shrink:0}
 .ok{border-left-color:#2e8b57}.ok .badge{color:#2e8b57}
 .look{border-left-color:#c77700}.look .badge{color:#c77700}
 .bad{border-left-color:#c62828}.bad .badge{color:#c62828}
@@ -30,6 +30,7 @@ h1{font-size:1.7rem;margin:0 0 1rem}
 @media (prefers-color-scheme:dark){.unknown .badge,.off .badge{color:#79c0ff}.ok .badge{color:#5fd38d}.look .badge{color:#ffb224}.bad .badge{color:#ff7b72}}
 .warn{background:#c6282822;padding:.6rem 1rem;border-radius:.5rem}
 .old{opacity:.4}
+.flag{white-space:nowrap}
 ul{list-style:none;padding:0}li{margin:.5rem 0}
 time{opacity:.85;margin-right:.6rem}
 summary{cursor:pointer;opacity:.85;font-size:.85rem}
@@ -53,7 +54,7 @@ def render(model, project=""):
     out.append("<div id='lights'>")
     for l in model["lights"]:
         out.append(f"<div class='light {l['state']}'><span class='badge'>{e(story.MARK[l['state']])} "
-                   f"{e(story.WORD[l['state']])}</span><span><b>{e(l['title'])}</b>{e(l['text'])}</span></div>")
+                   f"{e(story.WORD[l['state']])}</span><span><b>{e(l['title'])}</b>{e(l['text']).replace('--list', '<span class="flag">--list</span>')}</span></div>")
     out.append("</div><h2>What happened, newest first</h2><ul>")
     for i, s in enumerate(model["story"][:100]):
         times = f" ({s['n']} times)" if s["n"] > 1 else ""

@@ -372,15 +372,22 @@ ORDER = (BAD, LOOK, UNKNOWN, OK, OFF)
 
 
 def status(model, width):
-    """One line for under Claude Code's prompt, worst first, in the longest form that fits whole."""
+    """One line for under Claude Code's prompt, in the longest form that fits whole: what was kept back, then
+    the most serious first."""
     if model["problems"]:
         forms = ["× live view: recording problem", "× recording problem", "× problem"]
     else:
         lights = sorted(model["lights"], key=lambda l: ORDER.index(l["state"]))
-        parts = [f"{'■' if l['key'] == 'list' and l['state'] == OK and 'kept' in l['short'] else MARK[l['state']]} "
-                 f"{l['short']}" for l in lights]
-        flagged = [p for p, l in zip(parts, lights) if l["state"] in (BAD, LOOK, UNKNOWN)]
-        forms = ["  ".join(parts), "  ".join(flagged) or parts[0], (flagged or parts)[0], TINY[lights[0]["state"]]]
+        kept = [l for l in lights if "kept back" in l["short"]]
+        lights = kept + [l for l in lights if l not in kept]     # what was kept back leads the line
+        part = {l["key"]: f"{'■' if l['key'] == 'list' and l['state'] == OK and l in kept else MARK[l['state']]} "
+                          f"{l['short']}" for l in lights}
+        worst = min(lights, key=lambda l: ORDER.index(l["state"]))
+        alarm = worst if worst["state"] in (BAD, LOOK) else (kept or [worst])[0]
+        flagged = [part[l["key"]] for l in lights if l in kept or l["state"] in (BAD, LOOK, UNKNOWN)]
+        forms = ["  ".join(part.values()), "  ".join(flagged) or part[alarm["key"]],
+                 "  ".join(dict.fromkeys(part[l["key"]] for l in kept + [alarm])), part[alarm["key"]],
+                 TINY[worst["state"]]]     # a warning is never traded for the kept-back count
         if model["paused"]:
             forms = [f"paused  {f}" for f in forms] + ["paused"]
     return next((f for f in forms if len(f) <= width), forms[-1][: max(width, 1)])

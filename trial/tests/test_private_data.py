@@ -21,6 +21,15 @@ client-x/
 """
 
 
+def folder_link(target, link):
+    """A second way into a folder. On Windows a junction, which anyone may create (a symbolic link needs rights)."""
+    if os.name == "nt":
+        import _winapi
+        _winapi.CreateJunction(str(target), str(link))
+    else:
+        os.symlink(target, link)
+
+
 @pytest.fixture
 def home(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
@@ -30,7 +39,7 @@ def home(tmp_path, monkeypatch):
     (tmp_path / "Documents/finance/bank.csv").write_text("x")
     (tmp_path / "code/app/vault.kdbx").write_text("x")
     (tmp_path / "code/app/src/main.py").write_text("x")
-    os.symlink(tmp_path / "Documents/finance", tmp_path / "code/app/shortcut")
+    folder_link(tmp_path / "Documents/finance", tmp_path / "code/app/shortcut")
     (tmp_path / ".roguestop/private.txt").write_text(LIST)
     return tmp_path
 
@@ -193,7 +202,7 @@ def test_not_secrets(text):
 @pytest.mark.parametrize("text", [
     "a" * 2_000_000, "-----BEGIN PRIVATE KEY-----" + " " * 500_000, "a://" * 300_000, "sk-" * 400_000,
     "northwind " * 200_000, "1 " * 800_000, "-----BEGIN PRIVATE KEY-----\nA: " * 20_000,
-])
+], ids=["letters", "key-header", "links", "key-prefixes", "listed-words", "digits", "many-headers"])
 def test_large_and_awkward_input_is_quick(home, text):
     started = time.monotonic()
     pd.find_secrets(text)
@@ -201,8 +210,18 @@ def test_large_and_awkward_input_is_quick(home, text):
     assert time.monotonic() - started < 2
 
 
-@pytest.mark.parametrize("command", ["cat " + "a " * 50_000, "echo '" * 5000, "cat " + "*/" * 500, "a;" * 10_000])
+@pytest.mark.parametrize("command", ["cat " + "a " * 50_000, "echo '" * 5000, "cat " + "*/" * 500, "a;" * 10_000],
+                         ids=["many-words", "open-quotes", "deep-glob", "many-commands"])
 def test_awkward_commands_are_quick(home, command):
     started = time.monotonic()
     pd.check_call("Bash", {"command": command}, str(home), pd.load())
     assert time.monotonic() - started < 3
+
+
+def test_a_symbolic_link_into_a_listed_folder(home):
+    link = home / "code/app/symlink"
+    try:
+        os.symlink(home / "Documents/finance", link, target_is_directory=True)
+    except OSError:
+        pytest.skip("Windows lets only administrators or Developer Mode create symbolic links")
+    assert ("file", 2) in kinds(home, "Bash", {"command": "cat symlink/bank.csv"})
