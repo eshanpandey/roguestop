@@ -26,6 +26,9 @@ _LONGEST_NAME = 60
 _LONGEST_SENTENCE = 200
 _CHOOSE = "Choose No if you didn't ask for this."
 _HIDDEN = "hidden instructions written for AI"
+# The only commands where "you can undo this" is promised: one step, no redirect, and nothing but files lost.
+_UNDOABLE = (r"\s*(rm\s|cp\s+/dev/null\s|truncate\s|git\s+clean\s+-\w+\s*$|git\s+reset\s+--hard(\s+HEAD)?\s*$"
+             r"|git\s+checkout\s+(-f|--force|(--\s+)?\.)\s*$|git\s+restore\s+\.\s*$)")
 _SOURCES = {"Read": "a file", "Bash": "the output of a command", "PowerShell": "the output of a command",
             "WebFetch": "a web page", "WebSearch": "a search result"}
 # How a rule's message starts, and the same as something Claude wants to do. Longest first.
@@ -62,6 +65,7 @@ class Said:
     choose: str = _CHOOSE
     files: bool = False         # a copy of the files, when there is one, takes it back
     rank: int = 1               # 0 is said first, 2 only adds to something else
+    short: bool = False         # even a whole copy may not bring everything back
 
 
 def _wants(verb: str, **rest) -> Said:
@@ -80,10 +84,14 @@ def _clean(text: str, longest: int) -> str:
 
 def _name(text: str) -> str:
     """A name from a command or a file, in quotes that it can't close."""
-    home = os.path.expanduser("~")
+    from .shell.paths import posix
     text = str(text).strip()
-    if len(home) > 1 and (text == home or text.startswith((home + "/", home + os.sep))):
-        text = "~" + text[len(home):]
+    real = os.path.expanduser("~")
+    for home in (real, posix(real)):       # Git Bash on Windows writes C:\Users\x as /c/Users/x
+        head, rest = text[:len(home)], text[len(home):]
+        if len(home) > 1 and os.path.normcase(head) == os.path.normcase(home) and rest[:1] in ("", "/", os.sep):
+            text = "~" + rest
+            break
     return '"' + _clean(text, _LONGEST_NAME).replace('"', "'") + '"'
 
 
@@ -186,6 +194,9 @@ def _say(f: Finding, command: str, cwd: str | None, host: str) -> Said:
                 return _wants(f"delete the {_kind(detail, cwd)}{_name(detail)}, outside this project", lost="No copy was saved.",
                               choose="Yes deletes it. No leaves it alone.", files=True)
         if "the project itself or a folder that contains it" in msg and msg.startswith("Recursively deletes"):
+            if detail and _name(detail) in ('"~"', '"~/"'):
+                return _wants("delete your whole home folder, your project included", lost="No copy was saved.",
+                              choose="Yes deletes it. No leaves it alone.", files=True)
             return _wants("delete your whole project and the folders around it", lost="No copy was saved.",
                           choose="Yes deletes it. No leaves it alone.", files=True)
         if msg.startswith("Recursively deletes a system, home or wildcard path"):
@@ -196,8 +207,13 @@ def _say(f: Finding, command: str, cwd: str | None, host: str) -> Said:
             return _wants(f"delete a folder with changes not saved in git, in {_name(m.group(1))}", lost="No copy was saved.",
                           choose="Yes deletes it. No keeps it.", files=True)
         if msg.startswith(("Discards uncommitted git work", "Discards every uncommitted change", "Discards local changes")):
-            return _wants("throw away the changes you haven't committed to git", lost="No copy was saved.",
-                          choose="Yes throws the changes away. No keeps them.", files=True)
+            choose = "Yes throws the changes away. No keeps them."
+            if re.match(_UNDOABLE, command) and not re.search(r"[;&|<>\n$`(){}]", command):
+                return _wants("throw away the changes you haven't committed to git", lost="No copy was saved.",
+                              choose=choose, files=True)
+            # `reset --hard HEAD~1`, `restore --source=...`: commits can go too, and no copy of files holds those.
+            return _wants("throw away changes in git, which may include work you already committed",
+                          lost="No copy was saved.", choose=choose, files=True, short=True)
         if m := re.match(r"Discards uncommitted changes in (.+)$", msg):
             return _wants(f"throw away the changes not committed to git in {_name(m.group(1))}", lost="No copy was saved.",
                           choose="Yes throws the changes away. No keeps them.", files=True)
@@ -235,14 +251,15 @@ def _say(f: Finding, command: str, cwd: str | None, host: str) -> Said:
         if msg.startswith(("Deletes every row", "Changes every row")):
             verb = "delete" if msg.startswith("Deletes") else "change"
             return _wants(f"{verb} every row of a database table", choose=f"Yes {verb}s them all. No leaves them alone.")
-        if m := re.match(r"(Empties|Replaces|Overwrites) (.+?), and git can't bring back", msg):
-            verb = {"Empties": "empty", "Replaces": "replace", "Overwrites": "overwrite"}[m.group(1)]
-            return _wants(f"{verb} {_name(m.group(2))}", lost="Git can't bring back what is in it.",
-                          choose=f"Yes {verb.rstrip('y')}{'ies' if verb.endswith('y') else 's'} it. No leaves it alone.", files=True)
-        if m := re.match(r"Replaces (.+?): (.+), and (git .+)$", msg):
-            return _wants(f"replace the file {_name(m.group(1))}",
-                          lost=f"{_clean(m.group(2), _LONGEST_SENTENCE).capitalize()}, and {m.group(3)}.",
+        if m := re.match(r"Replaces (.+): (\d+ of its \d+ lines would be lost|a large file, most of which would be lost), "
+                         r"and (git (?:can't bring it back|could not be asked whether it can bring it back))$", msg):
+            how = m.group(2)
+            return _wants(f"replace the file {_name(m.group(1))}", lost=f"{how[0].upper()}{how[1:]}, and {m.group(3)}.",
                           choose="Yes replaces it. No leaves it alone.", files=True)
+        if m := re.match(r"(\w+) (.+)(?:, and git can't bring back .+|, a data or local settings file that git can't bring back)$", msg):
+            if (verb := _VERBS.get(m.group(1))):
+                return _wants(f"{verb} {_name(m.group(2))}", lost="Git can't bring back what is in it.",
+                              choose=f"Yes {m.group(1).lower()} it. No leaves it alone.", files=True)
 
     if rule == "scope_violation":
         if "RogueStop's own" in msg:
@@ -280,16 +297,19 @@ def _undo_line(verdict: Verdict, said: list[Said], command: str) -> str:
     """Whether it can be taken back. Only what was really copied counts."""
     info = verdict.undo or {}
     status, files = info.get("status"), int(info.get("files") or 0)
-    why = _clean("; ".join(info.get("why") or []), _LONGEST_SENTENCE)
+    why = "; ".join(info.get("why") or [])
+    why = _name(why) if why else ""             # it holds folder names, which could say anything
     count = f"{files} file{'' if files == 1 else 's'}"
     if status == "partial":
         return f"Only some of this can be undone: a copy of {count} is saved ({why})."
     if status == "saved" and files:
+        if said[0].short:
+            return f"A copy of {count} is saved, but it may not bring back everything."
         if why:
             return f"Only some of this can be undone: a copy of {count} is saved, leaving out {why}."
-        # With more than one step in the command, the copy may not cover all of it.
-        whole = all(s.files for s in said) and not re.search(r"[;&|\n]", command.strip())
-        return f"{'You can undo this: ' if whole else ''}{'a' if whole else 'A'} copy of {count} is saved."
+        whole = (all(s.files and not s.short for s in said)
+                 and (not command or bool(re.match(_UNDOABLE, command) and not re.search(r"[;&|<>\n$`(){}]", command))))
+        return f"{'You can undo this: a' if whole else 'A'} copy of {count} is saved."
     if why:
         return f"This could not be copied first ({why}), so you may not get it back."
     return said[0].lost
@@ -330,10 +350,14 @@ def reason(verdict: Verdict, call: ToolCall | None = None) -> str:
 
     lines = [f"RogueStop: {first.ask}"]
     info = verdict.undo or {}
-    if first.files or info.get("status"):
+    if first.files:
         lines.append(_undo_line(verdict, said, command))
-    elif first.rank != 2 or not more:
-        lines.append(first.lost)
+    else:
+        if first.rank != 2 or not more:
+            lines.append(first.lost)
+        # A copy made for something else in the command (a log it writes to) takes nothing back here.
+        if info.get("status") in ("saved", "partial") and (files := int(info.get("files") or 0)):
+            lines.append(f"A copy of {files} file{'' if files == 1 else 's'} is saved, but it may not undo all of this.")
     lines += also
     lines.append(first.choose)
 

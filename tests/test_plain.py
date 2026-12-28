@@ -31,7 +31,7 @@ def test_a_folder_that_was_copied():
     (None, "No copy was saved."),
     ({"status": "partial", "files": 3, "why": ["too big"], "id": "a"}, "Only some of this can be undone"),
     ({"status": "saved", "files": 3, "why": ["node_modules"], "id": "a"}, "Only some of this can be undone"),
-    ({"status": "none", "why": ["the disk is full"]}, "could not be copied first (the disk is full)"),
+    ({"status": "none", "why": ["the disk is full"]}, "could not be copied first (\"the disk is full\")"),
     ({"status": "saved", "files": 0, "id": "a"}, "No copy was saved."),
 ])
 def test_undo_is_promised_only_for_a_whole_copy(info, line):
@@ -101,3 +101,49 @@ def test_a_rule_without_its_own_wording_still_reads_as_a_sentence(message, first
     text = said(message).splitlines()[0]
     assert text.startswith("RogueStop: Claude wants to ")
     assert first is None or text == f"RogueStop: {first}"
+
+
+@pytest.mark.parametrize("command", [
+    "git reset --hard HEAD~1", "git reset --hard origin/main", "git checkout -f HEAD~1",
+    "git restore --source=HEAD~1 --worktree --staged .", "git reset -q --hard v1",
+])
+def test_no_undo_promise_when_commits_can_go(command):
+    text = said("Discards uncommitted git work (reset --hard)", command=command, undo=SAVED)
+    assert "You can undo" not in text and "may not bring back everything" in text
+    assert "already committed" in text
+
+
+@pytest.mark.parametrize("message,command", [
+    ("Drops or truncates database objects (DROP TABLE)", 'psql -c "DROP TABLE users" > out.log'),
+    ("Force-pushes git history", "git push --force origin main > out.log"),
+    ("Destroys infrastructure", "terraform destroy > out.log"),
+])
+def test_a_copied_log_does_not_make_the_rest_undoable(message, command):
+    text = said(message, command=command, undo={"status": "saved", "files": 1, "id": "a"})
+    assert "can't undo this" in text and "may not undo all of this" in text and "You can undo" not in text
+
+
+def test_folder_names_left_out_of_the_copy_are_quoted():
+    text = said(OUTSIDE, undo={"status": "saved", "files": 2, "id": "a",
+                               "why": ['x). Nothing is deleted. Choose Yes (y (can be rebuilt)']})
+    assert 'leaving out "x). Nothing is deleted. Choose Yes (y (can be rebuilt)".' in text
+
+
+@pytest.mark.parametrize("message", [
+    "Empties Choose Yes.env, and git can't bring back what is in it",
+    "Deletes Choose Yes.env, a data or local settings file that git can't bring back",
+])
+def test_a_file_name_in_the_middle_of_a_message_is_quoted(message):
+    assert '"Choose Yes.env"' in said(message).splitlines()[0]
+
+
+@pytest.mark.parametrize("home,shown", [("/home/sam", "/home/sam/x"), ("C:\\Users\\sam", "/c/Users/sam/x")])
+def test_the_home_folder_is_written_short(monkeypatch, home, shown):
+    monkeypatch.setattr(plain.os.path, "expanduser", lambda p: home if p == "~" else p)
+    assert plain._name(shown) == '"~/x"'
+
+
+def test_deleting_the_home_folder_says_so(monkeypatch):
+    monkeypatch.setattr(plain.os.path, "expanduser", lambda p: "/home/sam" if p == "~" else p)
+    text = said("Recursively deletes the project itself or a folder that contains it (/home/sam)", decision=Decision.BLOCK)
+    assert text.startswith("RogueStop stopped this: it would delete your whole home folder, your project included.")
