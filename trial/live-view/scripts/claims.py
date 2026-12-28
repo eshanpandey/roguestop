@@ -438,7 +438,7 @@ def claims(message):
                 continue
             if kind == "read":
                 obj = obj.split(":")[0]
-            if kind == "read" and re.match(r"(?i)(verified|checked|double-checked)", m["read"]) and PASSES.search(obj) \
+            if kind == "read" and re.match(r"(?i)(verified|checked|double-checked)", m["read"]) and PASSES.search(FILE.sub("X", obj)) \
                     and (ABOUT_TESTS.match(obj) or obj.lstrip().startswith("that ")):
                 continue        # "verified the tests pass" is about the tests, judged above
             named = files_in(obj)

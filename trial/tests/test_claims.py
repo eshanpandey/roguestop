@@ -213,4 +213,5 @@ def test_no_failed_line_and_no_read_claim_about_tests(tmp_path):
     chat = edit(Chat().ask(), "app.py").run("pytest -q", "1 failed", ok=False)
     chat.check(tmp_path, "Done.")
     assert "Tests: ran, but I can't confirm the result." in claims.report(str(tmp_path / "s.jsonl"), "Done.")[1]
-    assert [c[0] for c in claims.claims("I verified the tests in test_app.py pass.")] == ["tests"]
+    assert claims.claims("I verified the tests in test_app.py pass.") == []
+    assert [c[0] for c in claims.claims("I verified the tests pass.")] == ["tests"]
