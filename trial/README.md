@@ -13,10 +13,20 @@ Needs Claude Code, Python 3.10+, and on Windows Git for Windows (hooks run in Gi
     claude plugin marketplace add ./roguestop-trial/trial
     claude plugin install roguestop-live-view@roguestop-trial
 
-**Then start a new Claude Code session.** It says "Live view is recording". The `view.py` command below does not
-exist until that first new session has started. Keep the cloned folder.
+**Then start a new Claude Code session** and type:
 
-It records in **every project** you open with Claude Code, until you pause or limit it (below).
+    /roguestop-live-view:open
+
+A page opens in your browser with the lights, what happened, and buttons. You need no other command. The plugin
+handles this itself, so it costs no model call. Keep the cloned folder.
+
+On the page you can keep a file or folder private, mark one as always fine, show or remove the line under Claude
+Code's prompt, and turn everything off. It is served to this computer only, needs a one-time code to open, and
+accepts changes only from itself. Claude is refused the obvious ways to start or reach it, but it runs as you: a
+program that can control your browser or screen could still press the buttons.
+
+It records in **every project** you open with Claude Code, until you turn it off or limit it (below). It stays
+quiet unless something turns to a warning.
 
 ## Update an installed copy
 
@@ -26,7 +36,7 @@ It records in **every project** you open with Claude Code, until you pause or li
 
 Then start a new Claude Code session, and reopen the view.
 
-## Use
+## Commands, if you prefer them
 
 **One line under Claude Code's prompt** (run once, then start a new session):
 
