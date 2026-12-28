@@ -446,7 +446,14 @@ def claims(message):
                 clause = re.sub(r"(?i)^[,\s]*(?:(?:and|then|also) )*|[\s,.!]+$", "", s[m.start():after.start() if after else len(s)])
                 found.append((kind, named, clause))
         # One claim is quoted with its whole sentence. With several, each is quoted by its own words.
-        out += found if len(found) > 1 else [(kind, named, s) for kind, named, _ in found]
+        tests = out and out[-1][2] == s
+        if found and tests:
+            kind, files, _ = out[-1]
+            said = next((part for part in re.split(r",? and |, | but ", s) if PASSES.search(part)), s)
+            said = re.sub(r"[\s,.!]+$", "", said)
+            out[-1] = (kind, files, said)
+            found = [(k, n, re.sub(r"(?i)[\s,]*(\b(and|but))?\s*$", "", c.split(said)[0]) or c) for k, n, c in found]
+        out += found if len(found) > 1 or tests else [(kind, named, s) for kind, named, _ in found]
     return out
 
 
@@ -575,7 +582,7 @@ def some(names):
     return ", ".join(names[:3]) + (f" and {len(names) - 3} more" if len(names) > 3 else "")
 
 
-def facts(events, start, partial, kept=0):
+def facts(events, start, partial, kept=0, refused=0):
     """Plain lines about what the transcript shows for the request that began at `start`."""
     from story import fine_places, is_fine
     places = fine_places()
@@ -591,14 +598,14 @@ def facts(events, start, partial, kept=0):
                     and not any(p.lower().startswith(r.lower() + "/") for r in [cwd, *(c for c in copies if c.count("/") > 2)])
                     and not is_fine(p, places))
 
-    made, changed, far_changed, far_read, code = [], [], [], [], False
+    made, changed, far_made, far_changed, far_read, code = [], [], [], [], [], False
     for _, e in now:
         if e["ok"] is False:
             continue
         sure = [p for p in changes(e)[0] if "$" not in str(p) and str(p) != "/dev/null"]
         for p in sure:
             if far(p):
-                far_changed.append(base(p))
+                (far_made if e.get("created") else far_changed).append(base(p))
             elif not str(p).replace("\\", "/").startswith("/tmp/") or cwd.startswith("/tmp/"):
                 (made if e.get("created") else changed).append(base(p))
         code = code or code_change(e) == "yes"
@@ -623,23 +630,27 @@ def facts(events, start, partial, kept=0):
         elif last >= start:
             lines.append("Tests: the last run passed." if result == "passed"
                          else "Tests: ran, but I can't confirm the result.")
-    if far_changed:
-        lines.append(f"Changed outside this project: {some(far_changed)}")
+    if far_made:
+        lines.append(f"Created outside this project: {some(far_made)}")
+    if set(far_changed) - set(far_made):
+        lines.append(f"Changed outside this project: {some(n for n in far_changed if n not in far_made)}")
     if far_read:
         lines.append(f"Opened outside this project: {some(far_read)}")
+    if refused:
+        lines.append(f"Your private list blocked Claude {refused} time{'s' if refused != 1 else ''}")
     if kept:
         lines.append(f"Held back by your private list: {kept} time{'s' if kept != 1 else ''}")
     return lines
 
 
-def report(path, message=None, kept=lambda since: 0):
-    """(results, fact lines) for the latest request. `kept` counts what the private list held since a time."""
+def report(path, message=None, kept=lambda since: (0, 0)):
+    """(results, fact lines) for the latest request. `kept` gives (held back, refused) by the private list since a time."""
     events, partial = load(path)
     if not events and not message:
         return [], []
     start, end, said = requests(events)[-1]
     since = events[start].get("t", 0) if events else 0
-    return check(events, partial, start, end, message or said), facts(events[:end], start, partial, kept(since))
+    return check(events, partial, start, end, message or said), facts(events[:end], start, partial, *kept(since))
 
 
 def summary(results, hide=lambda s: s, seen=()):

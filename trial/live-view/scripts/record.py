@@ -218,12 +218,14 @@ def handle(d):
         transcript = None
 
     def kept_since(t):
+        """(times something was held back, times Claude was refused) by the private list since t."""
         try:
             with open(log, encoding="utf-8") as f:
-                lines = [json.loads(line) for line in f if '"kept"' in line]
+                lines = [e for e in map(json.loads, f) if e.get("t", 0) >= t - 2]
         except (OSError, ValueError):
-            return 0
-        return sum(1 for e in lines if e.get("kind") == "kept" and e.get("t", 0) >= t - 2)
+            return 0, 0
+        return (sum(1 for e in lines if e.get("kind") == "kept"),
+                sum(1 for e in lines if e.get("decision") == "block" and e.get("reason") == "private list"))
 
     if ev == "Stop":
         import claims

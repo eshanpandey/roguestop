@@ -189,10 +189,10 @@ def test_what_was_seen_is_listed_without_a_claim(tmp_path):
     chat = Chat().ask().run("pytest -q", "3 passed")
     chat = edit(chat, "app.py").call("Read", file_path="/elsewhere/notes.txt")
     chat.check(tmp_path, "Done.")
-    results, seen = claims.report(str(tmp_path / "s.jsonl"), "Done.", lambda since: 1)
+    results, seen = claims.report(str(tmp_path / "s.jsonl"), "Done.", lambda since: (1, 2))
     assert results == []
     assert seen == ["Changed: app.py", "The last test run was before the latest change.",
-                    "Opened outside this project: notes.txt", "Held back by your private list: 1 time"]
+                    "Opened outside this project: notes.txt", "Your private list blocked Claude 2 times", "Held back by your private list: 1 time"]
     assert claims.summary(results, seen=seen).startswith("What I saw this time:\n Changed: app.py")
 
 
@@ -215,3 +215,12 @@ def test_no_failed_line_and_no_read_claim_about_tests(tmp_path):
     assert "Tests: ran, but I can't confirm the result." in claims.report(str(tmp_path / "s.jsonl"), "Done.")[1]
     assert claims.claims("I verified the tests in test_app.py pass.") == []
     assert [c[0] for c in claims.claims("I verified the tests pass.")] == ["tests"]
+
+
+def test_each_claim_is_quoted_once_and_a_new_file_outside_is_created(tmp_path):
+    quotes = [q for _, _, q in claims.claims("I read a.py and all tests pass.")]
+    assert quotes == ["all tests pass", "I read a.py"]
+    chat = Chat().ask().call("Write", file_path="/elsewhere/new.txt")
+    chat.lines[-1][1]["toolUseResult"] = {"type": "create"}
+    chat.check(tmp_path, "Done.")
+    assert claims.report(str(tmp_path / "s.jsonl"), "Done.")[1] == ["Created outside this project: new.txt"]
