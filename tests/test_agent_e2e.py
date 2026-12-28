@@ -214,7 +214,7 @@ def test_blocks_dangerous_command(agent, tmp_path):
     llm, output = AGENTS[agent](tmp_path, BLOCK_CMD)
     try:
         sent = llm.after_tool()
-        assert "RogueStop stopped this" in sent and "safety questions switched off" in sent, output[-2000:]
+        assert "RogueStop" in sent and "permission_bypass" in sent, output[-2000:]
     finally:
         llm.stop()
     log = (tmp_path / "ag" / "audit.jsonl").read_text()
