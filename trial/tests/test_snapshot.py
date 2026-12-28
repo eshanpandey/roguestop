@@ -82,3 +82,20 @@ def test_too_big_or_the_home_folder_is_not_compared(tmp_path, monkeypatch):
     monkeypatch.setattr(snapshot, "MOST_FILES", 3)
     assert not snapshot.compare(snapshot.take(str(tmp_path)))["complete"]
     assert not snapshot.take(os.path.expanduser("~"))["complete"]
+
+
+def test_slow_reads_do_not_stop_the_comparison(tmp_path, monkeypatch):
+    write(tmp_path / "a.py", "one")
+    write(tmp_path / "b.py", "two")
+    monkeypatch.setattr(snapshot, "READ_SECONDS", -1)            # no time to read anything
+    before = snapshot.take(str(tmp_path))
+    write(tmp_path / "a.py", "three")                            # size differs
+    os.utime(tmp_path / "b.py", ns=(1, 1))                       # date differs, content unknown: said
+    assert diff(before) == ([], ["a.py", "b.py"], [])
+
+
+def test_running_out_of_time_is_not_called_too_big(tmp_path, monkeypatch):
+    write(tmp_path / "a.py", "one")
+    monkeypatch.setattr(snapshot, "SECONDS", -1)
+    got = snapshot.compare(snapshot.take(str(tmp_path)))
+    assert (got["complete"], got["why"]) == (False, "time")

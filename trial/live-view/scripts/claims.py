@@ -606,6 +606,9 @@ def some(names):
 SCRATCH = re.compile(r"(?i)^(/private)?/(tmp|var/tmp|var/folders)/|/appdata/local/temp/|/\.claude/")
 
 
+MOST_REMOVED = 10
+
+
 def facts(events, start, partial, kept=0, refused=0, observed=None):
     """Plain lines about the request that began at `start`.
 
@@ -665,8 +668,14 @@ def facts(events, start, partial, kept=0, refused=0, observed=None):
             far_read.append(base(e["input"]["file_path"]))
 
     def named(files):
-        """{path: note} as "a.py, b.py (new) and 2 more"."""
-        return some([base_name(p) + (f" ({note})" if note else "") for p, note in files.items()])
+        """{path: note} as "c.py (removed), a.py, b.py (new) and 2 more". Removed files come first."""
+        label = lambda p, note: base_name(p) + (f" ({note})" if note else "")
+        gone = [label(p, n) for p, n in files.items() if n == "removed"]
+        rest = [label(p, n) for p, n in files.items() if n != "removed"]
+        shown = gone[:MOST_REMOVED] + rest[:3]
+        more = len(gone) + len(rest) - len(shown)
+        also = f", {len(gone) - MOST_REMOVED} of them removed" if len(gone) > MOST_REMOVED else ""
+        return ", ".join(shown) + (f" and {more} more{also}" if more else "")
 
     lines = []
     if looked:
@@ -683,7 +692,9 @@ def facts(events, start, partial, kept=0, refused=0, observed=None):
     if unseen_write:
         lines.append("A command may have changed files I can't see.")
     if observed and not observed["complete"]:
-        lines.append("This folder is too big to compare before and after.")
+        lines.append({"time": "Ran out of time looking at the files, so they were not compared before and after.",
+                      "unreadable": "The files could not be read, so they were not compared before and after."
+                      }.get(observed.get("why"), "This folder is too big to compare before and after."))
     runs = test_runs(events)
     if runs and (code or runs[-1][0] >= start):
         last, result = runs[-1]

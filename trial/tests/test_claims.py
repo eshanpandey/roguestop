@@ -275,3 +275,18 @@ def test_after_a_comparison_only_what_lies_outside_is_unseen(tmp_path, command, 
     events, partial = claims.load(str(tmp_path / "s.jsonl"))
     looked = {"complete": True, "root": CWD, "new": [], "changed": [], "removed": [], "known": []}
     assert bool(claims.facts(events, 0, partial, observed=looked)) == shown
+
+
+def test_removed_files_come_first_and_are_named(tmp_path):
+    chat = Chat().ask().run("tidy")
+    chat.check(tmp_path, "Done.")
+    events, partial = claims.load(str(tmp_path / "s.jsonl"))
+    looked = {"complete": True, "root": CWD, "known": [], "new": ["n.py"],
+              "changed": [f"c{i}.py" for i in range(6)], "removed": [f"r{i}.py" for i in range(5)]}
+    assert claims.facts(events, 0, partial, observed=looked)[0] == (
+        "Files that changed while Claude worked: r0.py (removed), r1.py (removed), r2.py (removed), "
+        "r3.py (removed), r4.py (removed), n.py (new), c0.py, c1.py and 4 more")
+    looked["removed"] = [f"r{i}.py" for i in range(12)]
+    assert claims.facts(events, 0, partial, observed=looked)[0].endswith("and 6 more, 2 of them removed")
+    looked.update(complete=False, why="time")
+    assert claims.facts(events, 0, partial, observed=looked)[0].startswith("Ran out of time")

@@ -94,7 +94,8 @@ and claims worded in other ways are missed.
 
 "Files that changed" compares the project's files when you sent the request with how they are when Claude finishes, so
 it includes changes you or another program made meanwhile. Files git ignores are listed only if Claude edited them. A
-folder with more than 4,000 files, or your home folder, is not compared. What a command did outside the project is not
+folder with more than 4,000 files, or your home folder, is not compared. Size and date are compared; a file rewritten
+with the same content may be listed as changed. What a command did outside the project is not
 seen; the report then says a command may have changed files it can't see.
 
 ## The "why" story
