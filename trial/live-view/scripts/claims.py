@@ -52,6 +52,13 @@ def _text(content):
     return ""
 
 
+def filler(m):
+    """A reply Claude Code wrote itself, such as "No response requested." after a session is resumed."""
+    message = m.get("message")
+    return isinstance(message, dict) and (message.get("model") == "<synthetic>"
+                                          or _text(message.get("content")).strip() == "No response requested.")
+
+
 def load(path):
     """(events in order, whether earlier work may be missing). An event is {kind: ask|tool|say, ...}."""
     main, partial = _entries(path)
@@ -80,6 +87,7 @@ def load(path):
                 extra = m.get("toolUseResult")
                 call["ok"] = not c.get("is_error")
                 call["out"] = _text(c.get("content"))[-200_000:]
+                call["created"] = isinstance(extra, dict) and extra.get("type") == "create"
                 if isinstance(extra, dict):
                     call["out"] += "\n".join(str(extra.get(k) or "") for k in ("stdout", "stderr"))[-200_000:] \
                         if not call["out"] else ""
@@ -98,7 +106,7 @@ def load(path):
                     bang = None
             elif text and not text.startswith(("<", "Caveat:", "[Request interrupted")):
                 events.append({"kind": "ask", "text": text[:4000]})
-        elif m.get("type") == "assistant" and isinstance(content, list):
+        elif m.get("type") == "assistant" and isinstance(content, list) and not filler(m):
             for c in content:
                 if not isinstance(c, dict):
                     continue
@@ -357,7 +365,8 @@ def files_in(text):
     return list(dict.fromkeys(out))
 
 
-DID_READ = re.compile(r"(?i)(?:^|\bI(?:'ve| have)?(?: also| now| then| just| carefully| fully| actually)? )"
+ABOUT_TESTS = re.compile(r"(?i)\W*(?:that |whether )?(?:all |the |every |each |both )?(?:of )?(?:the )?(?:\d+ )?(?:\w+ )?tests?\b")
+DID_READ = re.compile(r"(?i)(?:^|,? and (?:also |then )?|,? then |\bI(?:'ve| have)?(?: also| now| then| just| carefully| fully| actually)? )"
                       r"(read|reread|re-read|reviewed|checked|double-checked|looked (?:through|at|over)|went (?:through|over)|"
                       r"examined|inspected|audited|scanned|verified|opened)\b(?P<obj>[^:]*)")
 EVERY = re.compile(r"(?i)\b(all|every|each|everything|entire|whole)\b")
@@ -380,7 +389,6 @@ def claims(message):
         passes = PASSES.search(bare)
         if passes and not HEDGE.search(bare[:passes.end()]) and not s.endswith("?"):
             out.append(("elsewhere" if ELSEWHERE.search(bare) else "tests", [], s))
-            continue
         for kind, pattern in (("read", DID_READ), ("changed", DID_CHANGE)):
             m = pattern.search(s)
             if not m:
@@ -389,7 +397,7 @@ def claims(message):
             if HEDGE.search(before) or re.match(r"(?i)\W*(not|nothing|no\b|none)", m["obj"]) or s.endswith("?"):
                 continue
             named = files_in(AND_CHANGED.split(m["obj"])[0] if kind == "read" else m["obj"])
-            if kind == "read" and (named or EVERY.search(m["obj"].split(",")[0])):
+            if kind == "read" and (named or EVERY.search(m["obj"].split(",")[0]) and not ABOUT_TESTS.match(m["obj"])):
                 out.append((kind, named, s))
             elif kind == "changed" and named:
                 out.append((kind, named, s))
@@ -467,7 +475,8 @@ def judge(kind, named, sentence, events, start, partial):
     names = [base(n) for n in named]
     hit = [n for n, b in zip(named, names) if b in direct_now]
     if hit:
-        return OK, f"{hit[0]} was changed."
+        new = any(e.get("created") and base(changes(e)[0][0]) == base(hit[0]) for e in now if changes(e)[0])
+        return OK, f"{hit[0]} was {'created' if new else 'changed'}."
     hit = [n for n, b in zip(named, names) if b in direct_ever]
     if hit:
         return OK, f"{hit[0]} was changed earlier in this session."

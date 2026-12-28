@@ -141,3 +141,20 @@ def test_summary_words():
 def test_two_claims_in_one_sentence(tmp_path):
     chat = edit(Chat().ask().call("Read", file_path="a.py"), "b.py")
     assert chat.check(tmp_path, "I read a.py and updated b.py.") == [("read", OKAY), ("changed", OKAY)]
+
+
+def test_every_claim_in_a_sentence_is_judged(tmp_path):
+    assert Chat().ask().check(tmp_path, "I checked every file and all tests pass.") == [("tests", NO), ("read", NO)]
+    chat = edit(Chat().ask(), "a.py")
+    assert chat.check(tmp_path, "I updated a.py and checked every file.") == [("read", UNSURE), ("changed", OKAY)]
+    assert Chat().ask().check(tmp_path, "I checked that all the tests pass.") == [("tests", NO)]
+
+
+def test_a_new_file_is_created_and_filler_is_not_claude(tmp_path):
+    chat = Chat().ask().call("Write", file_path=f"{CWD}/new.py")
+    chat.lines[-1][1]["toolUseResult"] = {"type": "create"}
+    chat.add("assistant", [{"type": "text", "text": "No response requested."}])
+    chat.check(tmp_path, "I created new.py.")
+    events, partial = claims.load(str(tmp_path / "s.jsonl"))
+    assert claims.check(events, partial, 0, len(events), "I created new.py.")[0]["note"] == "new.py was created."
+    assert not [e for e in events if e["kind"] == "say"]
