@@ -19,6 +19,7 @@ def box(tmp_path):
     (notes / "pay.txt").write_text("x")
     (home / ".roguestop" / "private.txt").write_text(f"{notes}{os.sep}\nZebrafinch\n", encoding="utf-8")
     env = dict(os.environ, HOME=str(home), USERPROFILE=str(home), SHARING_VIEW_DIR=str(home / "log"))
+    env.pop("CLAUDE_PROJECT_DIR", None)
 
     def hook(event, raw=None, **d):
         d = dict(d, hook_event_name=event, session_id="s1", cwd=str(proj))
@@ -578,3 +579,18 @@ def test_a_word_added_on_the_page_can_be_removed_there(box, web):
     assert "<span>holiday</span>" not in shown(web)
     r = box.hook("UserPromptSubmit", prompt="my holiday")
     assert not r.stdout
+
+
+def test_the_report_lists_what_changed_on_disk_not_what_commands_name(box):
+    project = box.proj
+    (project / "a.py").write_text("1", encoding="utf-8")
+    box.hook("UserPromptSubmit", prompt="tidy up")
+    (project / "b.py").write_text("2", encoding="utf-8")
+    transcript = box.home / "t.jsonl"
+    lines = [{"type": "user", "cwd": str(project), "message": {"content": "tidy up"}},
+             {"type": "assistant", "cwd": str(project), "message": {"content": [
+                 {"type": "tool_use", "id": "1", "name": "Bash", "input": {"command": "git stash pop"}}]}}]
+    transcript.write_text("".join(json.dumps(l) + "\n" for l in lines), encoding="utf-8")
+    r = box.hook("Stop", transcript_path=str(transcript), last_assistant_message="Done.")
+    said = json.loads(r.stdout)["systemMessage"]
+    assert "Files that changed while Claude worked: b.py (new)" in said and "pop" not in said, said

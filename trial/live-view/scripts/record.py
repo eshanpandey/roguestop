@@ -217,6 +217,8 @@ def handle(d):
     if private.words(cwd)[0]:
         transcript = None
 
+    before_file = log[:-len(".jsonl")] + ".files.json"
+
     def kept_since(t):
         """(times something was held back, times Claude was refused) by the private list since t."""
         try:
@@ -230,7 +232,14 @@ def handle(d):
     if ev == "Stop":
         import claims
         path = d.get("transcript_path")
-        results, seen = claims.report(path, d.get("last_assistant_message"), kept_since) if path else ([], [])
+        observed = None
+        try:
+            with open(before_file, encoding="utf-8") as f:
+                import snapshot
+                observed = snapshot.compare(json.load(f))
+        except (OSError, ValueError, KeyError):
+            pass
+        results, seen = claims.report(path, d.get("last_assistant_message"), kept_since, observed) if path else ([], [])
         if results or seen:
             hide = lambda s: private.mask(scan(s)[1])[0].replace(MARKER, "[private]")
             add(kind="check", marks=[r["mark"] for r in results])
@@ -279,6 +288,10 @@ def handle(d):
                   "and press Remove next to it."}), flush=True)
             return 0
         sent("prompt", "what you typed or pasted", text, id=None, transcript=transcript)
+        if on:      # how the files look now, to compare when Claude finishes
+            import snapshot
+            with open(before_file, "w", encoding="utf-8") as f:
+                json.dump(snapshot.take(os.environ.get("CLAUDE_PROJECT_DIR") or cwd), f)
         return 0
 
     tool, inp, use = d["tool_name"], d.get("tool_input") or {}, d.get("tool_use_id")

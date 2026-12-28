@@ -191,9 +191,9 @@ def test_what_was_seen_is_listed_without_a_claim(tmp_path):
     chat.check(tmp_path, "Done.")
     results, seen = claims.report(str(tmp_path / "s.jsonl"), "Done.", lambda since: (1, 2))
     assert results == []
-    assert seen == ["Changed: app.py", "The last test run was before the latest change.",
+    assert seen == ["Files Claude edited: app.py", "Tests: a run passed, but files may have changed since.",
                     "Opened outside this project: notes.txt", "Your private list blocked Claude 2 times", "Held back by your private list: 1 time"]
-    assert claims.summary(results, seen=seen).startswith("What I saw this time:\n Changed: app.py")
+    assert claims.summary(results, seen=seen).startswith("What I saw this time:\n Files Claude edited: app.py")
 
 
 def test_a_later_single_file_pass_does_not_cover_a_failed_run(tmp_path):
@@ -223,4 +223,30 @@ def test_each_claim_is_quoted_once_and_a_new_file_outside_is_created(tmp_path):
     chat = Chat().ask().call("Write", file_path="/elsewhere/new.txt")
     chat.lines[-1][1]["toolUseResult"] = {"type": "create"}
     chat.check(tmp_path, "Done.")
-    assert claims.report(str(tmp_path / "s.jsonl"), "Done.")[1] == ["Created outside this project: new.txt"]
+    assert claims.report(str(tmp_path / "s.jsonl"), "Done.")[1] == ["Claude edited outside this project: new.txt (new)"]
+
+
+@pytest.mark.parametrize("command", ["git stash pop", "cd /tmp/x && echo a > notes.py", "cp app.py /tmp/keep.py",
+                                     "git checkout main", "rm build/cache.bin", "sed -i s/a/b/ app.py"])
+def test_shell_commands_list_no_changed_files_and_no_stale_line(tmp_path, command):
+    chat = Chat().ask().run("pytest -q", "3 passed").run(command)
+    chat.check(tmp_path, "Done.")
+    seen = claims.report(str(tmp_path / "s.jsonl"), "Done.")[1]
+    assert not [line for line in seen if "Files" in line or "before the latest" in line], seen
+
+
+@pytest.mark.parametrize("command,yes", [
+    ("./gradlew :app:check", True), ("env -u CI pnpm test", True), ("php -d memory_limit=1G vendor/bin/phpunit", True),
+    ("java -cp lib/junit.jar org.junit.runner.JUnitCore FooTest", True), ("cargo check", False), ("cargo test", True),
+])
+def test_more_ways_of_running_tests(command, yes):
+    assert bool(claims.test_command({"name": "Bash", "input": {"command": command}, "cwd": CWD})) == yes
+
+
+def test_moving_into_a_subfolder_leaves_the_project_the_project(tmp_path):
+    chat = edit(Chat().ask(), "app.py")
+    chat = chat.run("cd sub")
+    chat.call("Read", file_path=f"{CWD}/other.py")
+    chat.lines[-2][1]["cwd"] = f"{CWD}/sub"
+    chat.check(tmp_path, "Done.")
+    assert not [line for line in claims.report(str(tmp_path / "s.jsonl"), "Done.")[1] if "outside" in line]

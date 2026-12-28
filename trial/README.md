@@ -75,12 +75,12 @@ list and show where it is).
 
 ## The short report when Claude finishes
 
-When Claude's turn changed files, ran tests, or touched something outside the project, a few lines appear under its
-reply. They come from Claude Code's transcript. Nothing to open. It never blocks Claude or sends it back to work.
+When files changed, tests ran, or something outside the project was touched, a few lines appear under Claude's reply.
+Nothing to open. It never blocks Claude or sends it back to work.
 
     What I saw this time:
-     Changed: login.py
-     The last test run was before the latest change.
+     Files that changed while Claude worked: login.py, notes.md (new)
+     Tests: the last run passed.
     Check of what Claude said:
      ✔ “I read auth.py and login.py.”
          Opened: auth.py, login.py.
@@ -90,7 +90,12 @@ reply. They come from Claude Code's transcript. Nothing to open. It never blocks
 
 A claim gets a tick or a question mark, never a cross: when the check was tried on public sessions, every cross on a
 real reply was wrong. A question mark does not mean the claim is false. It never judges whether the work is right,
-claims worded in other ways are missed, and files changed by other programs may not be listed.
+and claims worded in other ways are missed.
+
+"Files that changed" compares the project's files when you sent the request with how they are when Claude finishes, so
+it includes changes you or another program made meanwhile. Files git ignores are listed only if Claude edited them. A
+folder with more than 4,000 files, or your home folder, is not compared. What a command did outside the project is not
+seen; the report then says a command may have changed files it can't see.
 
 ## The "why" story
 

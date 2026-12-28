@@ -17,6 +17,7 @@ MARK = {OK: "\u2714", NO: "\u2716", UNKNOWN: "?"}
 SHOW_CROSSES = False
 UNSURE_NOTE = "I can't confirm this from what I saw."
 COMMANDS = ("Bash", "PowerShell")
+EDITORS = ("Write", "Edit", "MultiEdit", "NotebookEdit")
 HELPERS = ("Agent", "Task", "Workflow")
 READERS = set(cmdparse.READERS) | {"cat", "head", "tail", "sed", "awk", "less", "more", "grep", "egrep", "rg", "nl", "wc",
                           "type", "get-content", "gc", "select-string", "sls", "diff", "bat", "jq", "tac"}
@@ -173,7 +174,9 @@ def changes(e):
             sure += plain[1:]
         elif program in ("tee", "set-content", "add-content", "out-file"):
             sure += plain[:1]
-        elif program in ("cp", "mv", "copy-item", "move-item", "rename-item"):
+        elif program in ("cp", "copy-item"):
+            sure += plain[-1:]          # the others are only read
+        elif program in ("mv", "move-item", "rename-item"):
             sure += plain
         elif program == "git" and plain[:1] and plain[0] in ("checkout", "reset", "merge", "pull", "rebase", "apply",
                                                              "restore", "stash", "revert", "cherry-pick", "am", "mv", "rm"):
@@ -257,6 +260,8 @@ def test_command(e):
     """Whether this command runs tests."""
     for program, args, _, _ in _parts(e):
         words = [program] + args
+        while words and words[0] in ("-u", "--unset"):      # left over from "env -u NAME"
+            words = words[2:]
         while words and words[0] in ("timeout", "npx", "uv", "poetry", "pipenv", "bundle", "xvfb-run", "nice", "stdbuf"):
             words = words[1:]
             while words and (words[0] in ("run", "exec") or words[0].startswith("-") or re.fullmatch(r"[\d.]+[smh]?", words[0])):
@@ -271,6 +276,10 @@ def test_command(e):
         first = plain[0] if plain else ""
         if program in RUNNERS:
             return True
+        if program == "php" and any(a.replace("\\", "/").rsplit("/", 1)[-1] in ("phpunit", "pest") for a in low) \
+                or program == "java" and any("junit" in a and ("console" in a or "core" in a or "runner" in a) for a in low) \
+                or program in ("gradle", "gradlew") and any(a.rsplit(":", 1)[-1] in ("test", "check") for a in low):
+            return True
         if re.fullmatch(r"python[\d.]*|py", program):
             if "-m" in low and low.index("-m") + 1 < len(low) and low[low.index("-m") + 1] in ("pytest", "unittest", "tox", "nox"):
                 return True
@@ -280,7 +289,8 @@ def test_command(e):
                                                           or first.startswith("test:")):
             return True
         if program in ("go", "cargo", "swift", "deno", "dotnet", "mix", "rake", "mvn", "gradle", "gradlew", "make") and (
-                first in ("test", "nextest", "check", "verify") or "test" in plain):
+                first in ("test", "nextest", "check", "verify") or "test" in plain) \
+                and not (program == "cargo" and first == "check"):      # that only compiles
             return True
         if program == "node" and ("--test" in low or first and TEST_NAME.search(first)):
             return True
@@ -334,9 +344,14 @@ PLAIN_FILES = {".gitignore", ".gitattributes", ".dockerignore", ".npmignore", ".
 DOCS = (".mdx", ".md", ".txt", ".rst", ".adoc", ".log", ".png", ".jpg")
 
 
+def project(events):
+    """The folder the session started in. Claude may have moved into a subfolder since."""
+    return next((str(e["cwd"]).replace("\\", "/").rstrip("/") for e in events if e.get("cwd")), "")
+
+
 def run_dirs(events):
-    """Folders tests were run in with "cd X && ...", such as a second working copy of the project."""
-    out = set()
+    """The project, and folders tests were run in with "cd X && ...", such as a second working copy."""
+    out = {project(events)} - {""}
     for i, _ in test_runs(events):
         for m in re.finditer(r"(?:^|&&|;)\s*cd\s+[\"']?((?:/|[A-Za-z]:)[^\"'&;|\n]*?)[\"']?\s*(?=&&|;|\n)", command_of(events[i])):
             out.add(m[1].replace("\\", "/").rstrip("/"))
@@ -577,63 +592,93 @@ def requests(events):
     return out
 
 
+def base_name(path):
+    """The last part of a path, as typed."""
+    return ntpath.basename(str(path).replace("\\", "/").rstrip("/"))
+
+
 def some(names):
     names = list(dict.fromkeys(names))
     return ", ".join(names[:3]) + (f" and {len(names) - 3} more" if len(names) > 3 else "")
 
 
-def facts(events, start, partial, kept=0, refused=0):
-    """Plain lines about what the transcript shows for the request that began at `start`."""
+def facts(events, start, partial, kept=0, refused=0, observed=None):
+    """Plain lines about the request that began at `start`.
+
+    A file is only called changed when that was observed: by a successful Edit or Write, or by `observed`,
+    a before-and-after look at the project's files (snapshot.compare). Commands are never read for names.
+    """
     from story import fine_places, is_fine
     places = fine_places()
     now = [(i, e) for i, e in enumerate(events) if i >= start and e["kind"] == "tool"]
-    cwd = next((str(e.get("cwd")).replace("\\", "/").rstrip("/") for _, e in now if e.get("cwd")), "")
+    looked = bool(observed and observed["complete"])
+    cwd = observed["root"] if observed else project(events)
+    roots = run_dirs(events) | ({cwd} - {""})
 
-    copies = run_dirs(events)
+    def fold(path):
+        return str(path).replace("\\", "/")
+
+    def inside(p):
+        return next((p[len(r) + 1:] for r in sorted(roots, key=len, reverse=True)
+                     if (r == cwd or r.count("/") > 2) and p.lower().startswith(r.lower() + "/")), None)
 
     def far(path):
-        p = str(path).replace("\\", "/")
-        absolute = re.match(r"^(~|/|[A-Za-z]:)", p)
-        return bool(cwd and absolute and "$" not in p
-                    and not any(p.lower().startswith(r.lower() + "/") for r in [cwd, *(c for c in copies if c.count("/") > 2)])
-                    and not is_fine(p, places))
+        p = fold(path)
+        return bool(cwd and re.match(r"^(~|/|[A-Za-z]:)", p) and "$" not in p and inside(p) is None
+                    and p.lower() not in ("/dev/null",) and not is_fine(p, places))
 
-    made, changed, far_made, far_changed, far_read, code = [], [], [], [], [], False
+    edited, outside, far_read, code, unseen_write = {}, {}, [], False, False
     for _, e in now:
         if e["ok"] is False:
             continue
-        sure = [p for p in changes(e)[0] if "$" not in str(p) and str(p) != "/dev/null"]
-        for p in sure:
-            if far(p):
-                (far_made if e.get("created") else far_changed).append(base(p))
-            elif not str(p).replace("\\", "/").startswith("/tmp/") or cwd.startswith("/tmp/"):
-                (made if e.get("created") else changed).append(base(p))
-        code = code or code_change(e) == "yes"
+        if e["name"] in EDITORS:
+            for p in map(fold, changes(e)[0]):
+                if far(p):
+                    outside[p] = outside.get(p) or bool(e.get("created"))
+                elif not p.startswith("/tmp/") or cwd.startswith("/tmp/"):
+                    name = p[len(cwd) + 1:] if cwd and p.lower().startswith(cwd.lower() + "/") else p
+                    edited[name] = edited.get(name) or bool(e.get("created"))
+        elif command_of(e) is not None:
+            sure, maybe = changes(e)
+            git_only = all(program in ("git", "cd", "echo") for program, _, _, _ in _parts(e))
+            unseen_write = unseen_write or any(far(p) for p in sure) or maybe and not git_only \
+                or not looked and bool(sure or maybe)
+        code = code or code_change(e, roots) == "yes"
         if e["name"] == "Read" and far(e["input"].get("file_path", "")):
             far_read.append(base(e["input"]["file_path"]))
+
+    def named(files):
+        """{path: note} as "a.py, b.py (new) and 2 more"."""
+        return some([base_name(p) + (f" ({note})" if note else "") for p, note in files.items()])
+
     lines = []
-    if made:
-        lines.append(f"Created: {some(made)}")
-    if set(changed) - set(made):
-        lines.append(f"Changed: {some(n for n in changed if n not in made)}")
+    if looked:
+        files = {n: "new" for n in observed["new"]}
+        files.update({n: "" for n in observed["changed"]})
+        files.update({n: "removed" for n in observed["removed"]})
+        known = set(observed["known"])      # edits to files git ignores are not in the comparison
+        files.update({n: "new" if made else "" for n, made in edited.items() if n not in known})
+        if files:
+            lines.append(f"Files that changed while Claude worked: {named(files)}")
+            code = code or any(not n.lower().endswith(DOCS) for n in files)
+    elif edited:
+        lines.append(f"Files Claude edited: {named({n: 'new' if made else '' for n, made in edited.items()})}")
+    if unseen_write:
+        lines.append("A command may have changed files I can't see.")
+    if observed and not observed["complete"]:
+        lines.append("This folder is too big to compare before and after.")
     runs = test_runs(events)
     if runs and (code or runs[-1][0] >= start):
         last, result = runs[-1]
         after = [e for e in events[last + 1:] if e["kind"] == "tool"]
-        roots = run_dirs(events)
         since = {code_change(e, roots) for e in after} - {""}
-        unseen_run = any(could_test(e) or e["name"] in HELPERS for e in after)
-        if "yes" in since and not unseen_run:
-            lines.append("The last test run was before the latest change.")
-        elif result == "passed" and (since or any(FAILED.search(e["out"]) for e in after)):
+        if result == "passed" and (since or any(FAILED.search(e["out"]) for e in after)):
             lines.append("Tests: a run passed, but files may have changed since.")
         elif last >= start:
             lines.append("Tests: the last run passed." if result == "passed"
                          else "Tests: ran, but I can't confirm the result.")
-    if far_made:
-        lines.append(f"Created outside this project: {some(far_made)}")
-    if set(far_changed) - set(far_made):
-        lines.append(f"Changed outside this project: {some(n for n in far_changed if n not in far_made)}")
+    if outside:
+        lines.append(f"Claude edited outside this project: {named({p: 'new' if made else '' for p, made in outside.items()})}")
     if far_read:
         lines.append(f"Opened outside this project: {some(far_read)}")
     if refused:
@@ -643,14 +688,14 @@ def facts(events, start, partial, kept=0, refused=0):
     return lines
 
 
-def report(path, message=None, kept=lambda since: (0, 0)):
+def report(path, message=None, kept=lambda since: (0, 0), observed=None):
     """(results, fact lines) for the latest request. `kept` gives (held back, refused) by the private list since a time."""
     events, partial = load(path)
     if not events and not message:
         return [], []
     start, end, said = requests(events)[-1]
     since = events[start].get("t", 0) if events else 0
-    return check(events, partial, start, end, message or said), facts(events[:end], start, partial, *kept(since))
+    return check(events, partial, start, end, message or said), facts(events[:end], start, partial, *kept(since), observed=observed)
 
 
 def summary(results, hide=lambda s: s, seen=()):

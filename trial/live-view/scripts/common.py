@@ -26,7 +26,8 @@ def logs():
 def prune():
     """Delete session logs not written to for `days()` days."""
     old = time.time() - days() * 86400
-    for p in logs() + [ERRORS, os.path.join(DIR, "page.html")] + glob.glob(os.path.join(DIR, "*.warned")):
+    for p in logs() + [ERRORS, os.path.join(DIR, "page.html")] + glob.glob(os.path.join(DIR, "*.warned")) \
+            + glob.glob(os.path.join(DIR, "*.files.json")):
         try:
             if os.path.getmtime(p) < old:
                 os.remove(p)

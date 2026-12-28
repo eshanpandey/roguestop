@@ -149,6 +149,9 @@ def main():
                          FINAL="I read a.txt. All tests pass.")
     check("end check is shown when Claude finishes", "Check of what Claude said" in text and "I can't confirm this from what I saw." in text
           and "Opened: a.txt." in text, text[-1500:])
+    sent, text = session("MAIN-MARK make", [["Bash", {"command": "echo hi > made.txt && git init -q other"}]], FINAL="Done.")
+    check("a file a command made is listed from the before-and-after look",
+          "Files that changed while Claude worked" in text and "made.txt (new)" in text, text[-1500:])
     sent, text = session("MAIN-MARK chat", [], FINAL="Happy to help.")
     check("no end check when nothing checkable was claimed", "Check of what Claude said" not in text, text[-800:])
 
