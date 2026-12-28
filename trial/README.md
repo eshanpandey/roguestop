@@ -13,13 +13,35 @@ Needs Claude Code, Python 3.10+, and on Windows Git for Windows (hooks run in Gi
     claude plugin marketplace add ./roguestop-trial/trial
     claude plugin install roguestop-live-view@roguestop-trial
 
-Start a new Claude Code session. It says "Live view is recording". Keep the cloned folder.
+**Then start a new Claude Code session.** It says "Live view is recording". The `view.py` command below does not
+exist until that first new session has started. Keep the cloned folder.
+
+It records in **every project** you open with Claude Code, until you pause or limit it (below).
+
+## Update an installed copy
+
+    git -C roguestop-trial pull
+    claude plugin marketplace update roguestop-trial
+    claude plugin update roguestop-live-view@roguestop-trial
+
+Then start a new Claude Code session, and reopen the view.
 
 ## Use (in a second terminal, opened in your project folder)
 
     python $HOME/.claude/sharing-view/view.py              # live view; Ctrl+C to close
     python $HOME/.claude/sharing-view/view.py --receipt    # what the session did
     python $HOME/.claude/sharing-view/view.py --list       # create your private list and show where it is
+
+## Pause it, or limit it to some projects
+
+    python $HOME/.claude/sharing-view/view.py --pause        # record nothing, anywhere
+    python $HOME/.claude/sharing-view/view.py --resume
+    python $HOME/.claude/sharing-view/view.py --only         # record only in the folder you run this in (repeat to add)
+    python $HOME/.claude/sharing-view/view.py --everywhere
+
+These stop the log. Your private list is still checked. `--delete` removes what was already logged.
+
+## Private list
 
 In the private list, put one folder, file, word or phrase per line. Use full names: a short or common word
 matches everywhere. Claude Code reading a listed file is refused; a prompt with a listed word is not sent;
@@ -56,4 +78,5 @@ A hook that crashes or takes over 8 seconds lets the call go ahead, unchecked, a
 - `CLAUDE.md` and the git snapshot are sent when a session starts.
 - Marks (`●`) are pattern matches. Names and addresses you did not list are not detected.
 - "What Claude said" is not its reasoning, and comes from a transcript format that Anthropic does not document.
-- Shell commands on the list check and "outside the project" are read from the command text, so they are guesses.
+- Files read by commands, and paths outside the project, are worked out from the command text, so they are
+  guesses. A script or program that opens a file does not show.

@@ -4,6 +4,8 @@ import glob, os, time
 DIR = os.environ.get("SHARING_VIEW_DIR") or os.path.join(os.path.expanduser("~"), ".claude", "sharing-view")
 ERRORS = os.path.join(DIR, "errors.log")
 MASK_FLAG = os.path.join(DIR, "mask-on")
+PAUSE_FLAG = os.path.join(DIR, "paused")
+ONLY = os.path.join(DIR, "only-folders.txt")
 MARKER = "[HIDDEN-BY-" + "LIVE-VIEW]"   # split so that editing this file is not refused
 
 def days():
@@ -24,3 +26,19 @@ def prune():
                 os.remove(p)
         except OSError:
             pass
+
+def only_folders():
+    try:
+        with open(ONLY, encoding="utf-8") as f:
+            return [l.strip() for l in f if l.strip()]
+    except OSError:
+        return []
+
+def recording(cwd):
+    """False when paused, or when you have limited recording to other folders."""
+    if os.path.exists(PAUSE_FLAG):
+        return False
+    norm = lambda p: os.path.normcase(os.path.realpath(p))
+    folders = only_folders()
+    return not folders or any(norm(cwd) == norm(f) or norm(cwd).startswith(norm(f).rstrip(os.sep) + os.sep)
+                              for f in folders)

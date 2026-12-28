@@ -93,7 +93,7 @@ def main():
 
     for shell in (["bash", "powershell"] if WINDOWS else ["bash"]):
         screen = view(shell, "--once")
-        check(f"view from {shell}", "recording" in screen and "PROBLEM" not in screen and "SENT TO THE MODEL" in screen, screen)
+        check(f"view from {shell}", "no recording problems" in screen and "PROBLEM" not in screen and "WHAT HAPPENED" in screen, screen)
         receipt = view(shell, "--receipt")
         check(f"receipt from {shell}", "SESSION RECEIPT" in receipt and "PROBLEM" not in receipt, receipt)
 

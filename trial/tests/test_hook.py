@@ -131,7 +131,7 @@ def test_view_receipt_and_launcher(box):
     box.hook("SessionStart")
     bash(box, "PostToolUse", "type a.txt", "mail someone@example.com")
     screen = box.view("--once")
-    assert "recording" in screen and "1 email" in screen
+    assert "no recording problems" in screen and "1 email" in screen
     assert "SESSION RECEIPT" in box.view("--receipt")
     launcher = box.home / "log" / "view.py"
     r = subprocess.run([sys.executable, str(launcher), "--receipt"], capture_output=True, env=box.env, cwd=box.proj)
@@ -143,3 +143,63 @@ def test_outside_the_project(box):
     bash(box, "PostToolUse", f'type "{far}" ; type inside.txt', "x", tool="PowerShell")
     action = next(json.loads(l) for l in box.log().splitlines() if '"action"' in l)
     assert len(action["outside"]) == 1 and action["outside"][0]["guess"] is True
+
+
+def actions(box):
+    return [json.loads(l) for l in box.log().splitlines() if '"kind": "action"' in l]
+
+
+def ran(box, command, stdout="x", tool="Bash"):
+    bash(box, "PostToolUse", command, stdout, tool=tool)
+    return actions(box)[-1]
+
+
+def test_files_read_by_commands_are_named(box):
+    far = box.home / "O'Tester folder"
+    far.mkdir()
+    (far / "diary.md").write_text("x")
+    (box.proj / "in.txt").write_text("x")
+    a = ran(box, f'cat "{(far / "diary.md").as_posix()}" | head -60 2>&1; echo "===EXIT:$?==="')
+    assert [r["outside"] for r in a["reads"]] == [True] and a["reads"][0]["path"].endswith("diary.md")
+    assert a["reads"][0]["path"].startswith("~") and len(a["outside"]) == 1
+    assert "EXIT" not in a["what"] and "2>&1" not in a["what"] and "head -60" in a["what"]
+    for command in ("grep -n x in.txt", "sed -n 1,5p in.txt", "wc -l < in.txt", "head -n 3 in.txt"):
+        assert [r["path"] for r in ran(box, command)["reads"]] == ["in.txt"], command
+    assert ran(box, "claude plugin list")["reads"] == []
+    assert ran(box, "echo cat in.txt")["reads"] == []
+    a = ran(box, f'Get-Content -TotalCount 5 "{far / "diary.md"}"', tool="PowerShell")
+    assert len(a["reads"]) == 1
+
+
+def test_outside_file_leads_the_view_and_counts_agree(box):
+    far = box.home / "diary.md"
+    far.write_text("x")
+    box.hook("SessionStart")
+    ran(box, "claude plugin list")
+    bash(box, "PostToolUse", f'cat "{far.as_posix()}"', "dear diary", use="t2")
+    screen = box.view("--once")
+    assert screen.index("OUTSIDE YOUR PROJECT (1)") < screen.index("WHAT HAPPENED")
+    assert "SENT TO MODEL" in screen and "files read 1 (1 guessed)" in screen
+    assert "sent to the model 2" in screen and screen.count("claude plugin list") == 1
+    assert "Files read by commands" in box.view("--receipt")
+
+
+def test_pause_and_only_stop_the_log_but_not_the_private_list(box):
+    box.view("--pause")
+    box.hook("SessionStart")
+    ran(box, "ls") if False else bash(box, "PostToolUse", "ls", "x")
+    assert box.log() == ""
+    assert decision(box.hook("PreToolUse", tool_name="Read", tool_use_id="r",
+                             tool_input={"file_path": str(box.notes / "pay.txt")})) == "deny"
+    assert box.log() == ""
+    box.view("--resume")
+    box.view("--only")     # records only in box.proj, the folder the view runs in
+    box.hook("SessionStart")
+    assert box.log()
+    (box.home / "log" / "only-folders.txt").write_text(str(box.notes), encoding="utf-8")
+    before = box.log()
+    bash(box, "PostToolUse", "ls", "x", use="t9")
+    assert box.log().count('"action"') == before.count('"action"') and '"skipped"' in box.log()
+    box.view("--everywhere")
+    bash(box, "PostToolUse", "ls", "x", use="t10")
+    assert box.log().count('"action"') == before.count('"action"') + 1

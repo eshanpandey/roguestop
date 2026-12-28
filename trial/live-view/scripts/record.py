@@ -5,7 +5,9 @@ import json, os, re, subprocess, sys, threading, time
 
 LIMIT = float(os.environ.get("SHARING_VIEW_LIMIT", "8"))    # seconds; hooks.json allows 15
 SCAN_MAX = 1_000_000
-COMMAND_TOOLS = ("Bash", "PowerShell", "Monitor")
+
+import cmdparse
+from cmdparse import COMMAND_TOOLS
 
 def fail(event, session, why):
     """Say that this step was not recorded or checked, and let it go ahead."""
@@ -42,34 +44,24 @@ def sent_text(tool, resp):
         return ""   # the content went from the model to disk, not to the model
     return "\n".join(strings(resp))
 
-def shown_path(p):
-    """Git Bash writes C:\\x as /c/x."""
-    if os.name == "nt":
-        p = re.sub(r"^/([A-Za-z])(?=/|$)", r"\1:", p)
-    return p
+def is_outside(p, cwd):
+    norm = lambda x: os.path.normcase(os.path.realpath(x))
+    root, p = norm(cwd), norm(cmdparse.resolve(p, cwd))
+    return p != root and not p.startswith(root.rstrip(os.sep) + os.sep)
 
 def outside(tool, inp, cwd):
     """Paths outside the project. Exact for file tools, a guess for shell commands."""
-    norm = lambda p: os.path.normcase(os.path.realpath(p))
-    root = norm(cwd)
-    def out(p):
-        home = os.path.expanduser("~")
-        p = re.sub(r"(?i)^(\$env:USERPROFILE|\$env:HOME|\$\{?HOME\}?|%USERPROFILE%|~)(?=[\\/]|$)", lambda _: home, p)
-        p = norm(os.path.join(cwd, shown_path(p)))
-        return p != root and not p.startswith(root.rstrip(os.sep) + os.sep)
-    hits = [(inp[k], False) for k in ("file_path", "path", "notebook_path") if isinstance(inp.get(k), str) and out(inp[k])]
+    hits = [(inp[k], False) for k in ("file_path", "path", "notebook_path")
+            if isinstance(inp.get(k), str) and is_outside(inp[k], cwd)]
     command = inp.get("command")
     if tool in COMMAND_TOOLS and isinstance(command, str):
-        start = r"(?:~|/|\.\.[\\/]|[A-Za-z]:[\\/]|\$env:(?:USERPROFILE|HOME)|\$\{?HOME\}?|%USERPROFILE%)"
-        for m in re.finditer(r"(?:^|[\s=<>(,'\"])(" + start + r"[^\s;|&<>'\"(),]{0,400})", command[:20_000]):
-            w = m.group(1)
-            if len(w) > 2 and not w.startswith(("/dev/", "/usr/", "/bin/")) and out(w):
-                hits.append((w, True))
+        named = cmdparse.named_paths(tool, command, cwd) + cmdparse.reads(tool, command, cwd)
+        hits += [(p, True) for p in dict.fromkeys(named) if is_outside(p, cwd)]
     return hits[:20]
 
 def label(tool, inp):
     if isinstance(inp.get("command"), str):
-        return "$ " + " ; ".join(l.strip() for l in inp["command"][:2000].splitlines() if l.strip())
+        return "$ " + " ".join(cmdparse.short(inp["command"][:4000]).split())
     p = inp.get("file_path") or inp.get("path") or inp.get("url") or inp.get("query") or inp.get("description") or ""
     return f"{tool} {p}".strip()
 
@@ -87,7 +79,7 @@ def reply(event, **k):
     print(json.dumps({"hookSpecificOutput": dict(hookEventName=event, **k)}), flush=True)
 
 def handle(d):
-    from common import DIR, MARKER, MASK_FLAG, prune
+    from common import DIR, MARKER, MASK_FLAG, prune, recording
     from scan import scan
     import private
 
@@ -95,7 +87,9 @@ def handle(d):
     os.makedirs(DIR, mode=0o700, exist_ok=True)
     log = os.path.join(DIR, re.sub(r"[^\w\-]", "_", session) + ".jsonl")
 
-    def add(**e):
+    on = recording(cwd)
+
+    def write(e):
         e.update(session=session, t=time.time(), agent=bool(d.get("agent_id")))
         fd = os.open(log, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
         try:
@@ -103,11 +97,22 @@ def handle(d):
         finally:
             os.close(fd)
 
+    def add(**e):
+        if on:
+            write(e)
+
     def clean(s):
         """A label safe to store: listed words and secrets replaced, at most 200 characters."""
         s = str(s)[:4000]
         s = private.mask(s)[0].replace(MARKER, "[private]")
-        s = scan(s)[1].replace(os.path.realpath(cwd) + os.sep, "")
+        s = scan(s)[1]
+        for root in (os.path.realpath(cwd), cwd):
+            s = s.replace(root + os.sep, "").replace(root.replace(os.sep, "/") + "/", "")
+        home = os.path.expanduser("~")
+        git_bash = re.sub(r"^([A-Za-z]):", lambda m: "/" + m[1].lower(), home.replace("\\", "/"))
+        for root in (os.path.realpath(home), home, home.replace("\\", "/"), git_bash):
+            if len(root) > 1:
+                s = s.replace(root + os.sep, "~" + os.sep).replace(root + "/", "~/")
         return s if len(s) <= 200 else s[:197] + "..."
 
     def sent(source, what, text, **e):
@@ -128,7 +133,8 @@ def handle(d):
             f.write("# Opens the live view from wherever the plugin is installed.\nimport runpy, sys\n"
                     f"sys.path.insert(0, {here!r})\nrunpy.run_path({os.path.join(here, 'view.py')!r}, run_name='__main__')\n")
         add(kind="start", cwd=clean_cwd(cwd, private, MARKER), transcript=transcript)
-        print(json.dumps({"systemMessage": "Live view is recording. In a second terminal: python $HOME/.claude/sharing-view/view.py"}), flush=True)
+        state = "is recording" if on else "is NOT recording this session (paused, or this folder is not on your list)"
+        print(json.dumps({"systemMessage": f"Live view {state}. In a second terminal: python $HOME/.claude/sharing-view/view.py"}), flush=True)
         for p in (os.path.join(cwd, "CLAUDE.md"), os.path.join(os.path.expanduser("~"), ".claude", "CLAUDE.md")):
             if os.path.isfile(p):
                 with open(p, encoding="utf-8", errors="replace") as f:
@@ -180,6 +186,8 @@ def handle(d):
                 return 0
         return 0
 
+    if not on and os.path.exists(log):
+        write({"kind": "skipped", "id": use})     # so that the view can tell a pause from a failure
     failed = ev == "PostToolUseFailure"
     resp = d.get("error", "") if failed else d.get("tool_response")
     what = clean(label(tool, inp))
@@ -193,7 +201,12 @@ def handle(d):
     out = [{"path": "something on your private list" if hidden(p, cwd) else clean(p), "guess": g}
            for p, g in outside(tool, inp, cwd)]
     name = clean(target(tool, inp))
-    add(kind="action", verb=verb_of(tool), tool=tool, what=name, ok=not failed, id=use, outside=out)
+    read = []
+    if tool in COMMAND_TOOLS and isinstance(inp.get("command"), str) and not failed:
+        for p in cmdparse.reads(tool, inp["command"], cwd):
+            read.append({"path": "something on your private list" if hidden(p, cwd) else clean(p),
+                         "outside": is_outside(p, cwd)})
+    add(kind="action", verb=verb_of(tool), tool=tool, what=name, ok=not failed, id=use, outside=out, reads=read)
     if text:
         sent("tool", what, text, id=use)
     return 0
