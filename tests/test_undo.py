@@ -229,8 +229,9 @@ def test_powershell(tmp_path, command):
 
 # -- git -----------------------------------------------------------------------
 def git(folder, *args):
-    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "core.autocrlf=false", *args],
-                   cwd=folder, check=True, capture_output=True)
+    # Without maintenance.auto a newer git tidies up in the background, and its lock file vanishes while `tree` reads.
+    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "core.autocrlf=false",
+                    "-c", "maintenance.auto=false", "-c", "gc.auto=0", *args], cwd=folder, check=True, capture_output=True)
 
 
 @pytest.fixture
