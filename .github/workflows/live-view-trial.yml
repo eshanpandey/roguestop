@@ -1,0 +1,27 @@
+name: live-view-trial
+on:
+  pull_request:
+    paths: ["trial/**", ".github/workflows/live-view-trial.yml"]
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      PYTHONUTF8: "0"   # as on a normal Windows PC
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pip install pytest
+      - run: python -m pytest -q trial/tests
+      - run: npm install -g @anthropic-ai/claude-code
+      - run: claude --version
+      - run: python trial/tests/e2e.py

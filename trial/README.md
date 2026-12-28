@@ -1,0 +1,59 @@
+# RogueStop live view (trial)
+
+A separate plugin to try for a few days. It shows what Claude Code read, changed, ran and sent, keeps some of
+what you list back, and prints a receipt. It does not change RogueStop, and it is not released.
+
+**It is not a wall. It cannot promise that private data stays on your machine.**
+
+## Install (PowerShell or Git Bash)
+
+Needs Claude Code, Python 3.10+, and on Windows Git for Windows (hooks run in Git Bash).
+
+    git clone --depth 1 --branch claude/project-thread-zzpp3v https://github.com/eshanpandey/roguestop roguestop-trial
+    claude plugin marketplace add ./roguestop-trial/trial
+    claude plugin install roguestop-live-view@roguestop-trial
+
+Start a new Claude Code session. It says "Live view is recording". Keep the cloned folder.
+
+## Use (in a second terminal, opened in your project folder)
+
+    python $HOME/.claude/sharing-view/view.py              # live view; Ctrl+C to close
+    python $HOME/.claude/sharing-view/view.py --receipt    # what the session did
+    python $HOME/.claude/sharing-view/view.py --list       # create your private list and show where it is
+
+In the private list, put one folder, file, word or phrase per line. Use full names: a short or common word
+matches everywhere. Claude Code reading a listed file is refused; a prompt with a listed word is not sent;
+a search over a folder holding a listed file, or a call carrying a listed word, asks you first.
+
+**Listed words in tool output still go to the model unless you turn hiding on** (`view.py --mask on`). It is off
+because Claude can copy a hidden placeholder into a file. Writes holding the placeholder are refused, but Claude
+could reword it, so check your diffs if you turn it on.
+
+## Uninstall
+
+    claude plugin uninstall roguestop-live-view@roguestop-trial
+    claude plugin marketplace remove roguestop-trial
+
+Then delete the folders `~/.claude/sharing-view` and `roguestop-trial`. Your list is `~/.roguestop/private.txt`;
+leave `~/.roguestop` itself if you use RogueStop.
+
+## What it stores
+
+`~/.claude/sharing-view/`: one log per session with file names, commands, sizes and counts, never file contents,
+prompts, listed words or secret values. A refused listed file is not named. Logs are deleted after 7 days without
+use (`SHARING_VIEW_DAYS`), or now with `view.py --delete`. Claude Code's own transcripts are separate.
+
+## If something breaks
+
+A hook that crashes or takes over 8 seconds lets the call go ahead, unchecked, and tells you. The view then shows
+**RECORDING PROBLEM**. It shows the same when the transcript has calls that the log does not.
+
+## What gets past
+
+- Output of a command that fails, encoded or reworded copies, and scripts that open a listed file.
+- `!command` typed by you runs no hook. The live view shows it afterwards; nothing stops it.
+- `@file` is only stopped by blocking your prompt. For a second barrier add a `Read` deny rule in Claude Code.
+- `CLAUDE.md` and the git snapshot are sent when a session starts.
+- Marks (`●`) are pattern matches. Names and addresses you did not list are not detected.
+- "What Claude said" is not its reasoning, and comes from a transcript format that Anthropic does not document.
+- Shell commands on the list check and "outside the project" are read from the command text, so they are guesses.

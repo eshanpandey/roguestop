@@ -1,0 +1,131 @@
+"""Installs the plugin into an empty home and drives the real Claude Code CLI against a scripted model.
+No account or API key. Made-up data. Run: python trial/tests/e2e.py (needs `claude` on PATH)."""
+import json, os, shutil, socket, subprocess, sys, tempfile, time
+from pathlib import Path
+
+TRIAL = Path(__file__).resolve().parents[1]
+CLAUDE = shutil.which("claude")
+WINDOWS = os.name == "nt"
+failures = []
+
+
+def check(name, ok, detail=""):
+    print(("PASS " if ok else "FAIL ") + name, "" if ok else str(detail)[:1500], flush=True)
+    if not ok:
+        failures.append(name)
+
+
+def main():
+    base = Path(tempfile.mkdtemp()).resolve()
+    home, proj, notes, state = base / "home", base / "proj", base / "notes", base / "mock"
+    for d in (home / ".roguestop", proj, notes, state / "req"):
+        d.mkdir(parents=True)
+    (notes / "pay.txt").write_text("CANARY-LISTED-FILE\n")
+    (proj / "a.txt").write_text("plain CANARY-PLAIN\nowner Zebrafinch\n")
+    (home / ".roguestop" / "private.txt").write_text(f"{notes}{os.sep}\nZebrafinch\n", encoding="utf-8")
+
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("ANTHROPIC", "CLAUDE", "SHARING_VIEW"))}
+    env.update(HOME=str(home), USERPROFILE=str(home), ANTHROPIC_API_KEY="sk-ant-fake-test", IS_SANDBOX="1",
+               CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1", CLAUDE_CODE_USE_POWERSHELL_TOOL="1")
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    env["ANTHROPIC_BASE_URL"] = f"http://127.0.0.1:{port}"
+
+    def run(*args, **extra):
+        r = subprocess.run([CLAUDE, *args], cwd=proj, env=dict(env, **extra), capture_output=True,
+                           encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=240)
+        return r.returncode, r.stdout + r.stderr
+
+    code, text = run("plugin", "marketplace", "add", str(TRIAL))
+    check("marketplace add", code == 0, text)
+    code, text = run("plugin", "install", "roguestop-live-view@roguestop-trial")
+    check("plugin install", code == 0, text)
+
+    def session(prompt, steps, **extra):
+        shutil.rmtree(state / "req")
+        (state / "req").mkdir()
+        (state / "script.json").write_text(json.dumps({"main": steps}), encoding="utf-8")
+        mock = subprocess.Popen([sys.executable, str(TRIAL / "tests" / "mock_model.py"), str(port), str(state)])
+        time.sleep(1.5)
+        try:
+            code, text = run("-p", prompt, "--permission-mode", "bypassPermissions",
+                             "--output-format", "stream-json", "--verbose", **extra)
+        finally:
+            mock.terminate()
+            mock.wait()
+        sent = " ".join(p.read_text(encoding="utf-8") for p in sorted((state / "req").glob("*.json")))
+        return sent, text
+
+    log_dir = home / ".claude" / "sharing-view"
+
+    def log():
+        return "".join(p.read_text(encoding="utf-8") for p in log_dir.glob("*.jsonl"))
+
+    def view(shell, *args):
+        line = "python $HOME/.claude/sharing-view/view.py " + " ".join(args)
+        if shell == "powershell":
+            cmd = ["powershell", "-NoProfile", "-Command", line]
+        else:
+            bash = os.environ.get("GIT_BASH") or ("C:/Program Files/Git/bin/bash.exe" if WINDOWS else "bash")
+            cmd = [bash, "-c", line if WINDOWS else line.replace("python ", f'"{sys.executable}" ')]
+        r = subprocess.run(cmd, cwd=proj, env=env, capture_output=True, timeout=60)
+        return (r.stdout + r.stderr).decode("utf-8", "replace")
+
+    steps = [["Read", {"file_path": str(notes / "pay.txt")}],
+             ["Bash", {"command": "cat a.txt"}],
+             ["Bash", {"command": f'cat "{(notes / "pay.txt").as_posix()}"'}]]
+    if WINDOWS:
+        steps += [["PowerShell", {"command": "Get-Content a.txt"}],
+                  ["PowerShell", {"command": f'Get-Content "{notes / "pay.txt"}"'}]]
+    sent, text = session("MAIN-MARK go", steps)
+    records = [json.loads(l) for l in log().splitlines()]
+    ran = [(r["tool"], r["ok"]) for r in records if r["kind"] == "action"]
+    check("session was recorded", any(r["kind"] == "start" for r in records) and ran, text[-1500:])
+    check("Bash call recorded as run", ("Bash", True) in ran, (ran, text[-1500:]))
+    if WINDOWS:
+        check("PowerShell call recorded as run", ("PowerShell", True) in ran, (ran, text[-1500:]))
+    refused = [r for r in records if r.get("decision") == "block"]
+    check("listed file refused", len(refused) == (3 if WINDOWS else 2), (refused, ran))
+    check("listed file never reached the model", "CANARY-LISTED-FILE" not in sent)
+    check("ordinary output did reach the model", "CANARY-PLAIN" in sent)
+    check("no private word in the log", "zebrafinch" not in log().lower())
+
+    for shell in (["bash", "powershell"] if WINDOWS else ["bash"]):
+        screen = view(shell, "--once")
+        check(f"view from {shell}", "recording" in screen and "PROBLEM" not in screen and "SENT TO THE MODEL" in screen, screen)
+        receipt = view(shell, "--receipt")
+        check(f"receipt from {shell}", "SESSION RECEIPT" in receipt and "PROBLEM" not in receipt, receipt)
+
+    sent, text = session("MAIN-MARK tell me about Zebrafinch", [])
+    check("prompt with a listed word is not sent", "tell me about" not in sent, text[-800:])
+
+    view("bash", "--mask", "on")
+    sent, text = session("MAIN-MARK again", [["Bash", {"command": "cat a.txt"}]])
+    check("masking hides the word", "CANARY-PLAIN" in sent and "Zebrafinch" not in sent and "HIDDEN-BY" in sent, text[-800:])
+    view("bash", "--mask", "off")
+
+    for fault in ("crash", "slow"):
+        for p in log_dir.glob("*"):
+            if p.suffix in (".jsonl", ".log"):
+                p.unlink()
+        started = time.time()
+        sent, text = session("MAIN-MARK go", [["Bash", {"command": "cat a.txt"}]],
+                             SHARING_VIEW_TEST_FAULT=fault, SHARING_VIEW_LIMIT="2")
+        check(f"{fault} hook does not block the call", "CANARY-PLAIN" in sent and time.time() - started < 90, text[-800:])
+        errors = log_dir / "errors.log"
+        check(f"{fault} hook is noted", errors.exists() and errors.read_text(encoding="utf-8"), text[-800:])
+
+    code, text = run("plugin", "uninstall", "roguestop-live-view@roguestop-trial")
+    check("plugin uninstall", code == 0, text)
+    for p in log_dir.glob("*.jsonl"):
+        p.unlink()
+    session("MAIN-MARK go", [["Bash", {"command": "cat a.txt"}]])
+    check("nothing is recorded after uninstall", log() == "", log())
+
+    print(f"{len(failures)} failed")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

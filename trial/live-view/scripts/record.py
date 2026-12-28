@@ -1,0 +1,230 @@
+"""Hook: keeps your listed things back and notes what happened. It does both in one place so that the log
+says what was really sent. Stores labels, sizes and counts, never contents or listed words. No network.
+If anything goes wrong or takes too long, the call goes ahead and you are told."""
+import json, os, re, subprocess, sys, threading, time
+
+LIMIT = float(os.environ.get("SHARING_VIEW_LIMIT", "8"))    # seconds; hooks.json allows 15
+SCAN_MAX = 1_000_000
+COMMAND_TOOLS = ("Bash", "PowerShell", "Monitor")
+
+def fail(event, session, why):
+    """Say that this step was not recorded or checked, and let it go ahead."""
+    try:
+        from common import DIR, ERRORS
+        os.makedirs(DIR, mode=0o700, exist_ok=True)
+        with open(ERRORS, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"t": time.time(), "session": session, "event": event, "error": why}) + "\n")
+    except Exception:
+        pass
+    print(json.dumps({"systemMessage": f"Live view: this step was not recorded and your private list was not checked ({why})."}), flush=True)
+
+def strings(v):
+    if isinstance(v, str):
+        yield v
+    elif isinstance(v, dict):
+        for k, x in v.items():
+            if k not in ("originalFile", "base64", "signature"):
+                yield from strings(x)
+    elif isinstance(v, list):
+        for x in v:
+            yield from strings(x)
+
+def sent_text(tool, resp):
+    """The part of a tool result that the model reads back."""
+    if not isinstance(resp, dict):
+        return "\n".join(strings(resp))
+    if tool == "Read":
+        f = resp.get("file")
+        return "\n".join(strings(f.get("content", f) if isinstance(f, dict) else resp))
+    if tool in COMMAND_TOOLS:
+        return "\n".join(s for s in (resp.get("stdout"), resp.get("stderr")) if isinstance(s, str) and s)
+    if tool in ("Write", "Edit", "NotebookEdit"):
+        return ""   # the content went from the model to disk, not to the model
+    return "\n".join(strings(resp))
+
+def shown_path(p):
+    """Git Bash writes C:\\x as /c/x."""
+    if os.name == "nt":
+        p = re.sub(r"^/([A-Za-z])(?=/|$)", r"\1:", p)
+    return p
+
+def outside(tool, inp, cwd):
+    """Paths outside the project. Exact for file tools, a guess for shell commands."""
+    norm = lambda p: os.path.normcase(os.path.realpath(p))
+    root = norm(cwd)
+    def out(p):
+        home = os.path.expanduser("~")
+        p = re.sub(r"(?i)^(\$env:USERPROFILE|\$env:HOME|\$\{?HOME\}?|%USERPROFILE%|~)(?=[\\/]|$)", lambda _: home, p)
+        p = norm(os.path.join(cwd, shown_path(p)))
+        return p != root and not p.startswith(root.rstrip(os.sep) + os.sep)
+    hits = [(inp[k], False) for k in ("file_path", "path", "notebook_path") if isinstance(inp.get(k), str) and out(inp[k])]
+    command = inp.get("command")
+    if tool in COMMAND_TOOLS and isinstance(command, str):
+        start = r"(?:~|/|\.\.[\\/]|[A-Za-z]:[\\/]|\$env:(?:USERPROFILE|HOME)|\$\{?HOME\}?|%USERPROFILE%)"
+        for m in re.finditer(r"(?:^|[\s=<>(,'\"])(" + start + r"[^\s;|&<>'\"(),]{0,400})", command[:20_000]):
+            w = m.group(1)
+            if len(w) > 2 and not w.startswith(("/dev/", "/usr/", "/bin/")) and out(w):
+                hits.append((w, True))
+    return hits[:20]
+
+def label(tool, inp):
+    if isinstance(inp.get("command"), str):
+        return "$ " + " ; ".join(l.strip() for l in inp["command"][:2000].splitlines() if l.strip())
+    p = inp.get("file_path") or inp.get("path") or inp.get("url") or inp.get("query") or inp.get("description") or ""
+    return f"{tool} {p}".strip()
+
+def verb_of(tool):
+    if tool in COMMAND_TOOLS:
+        return "ran"
+    return {"Read": "read", "Grep": "read", "Glob": "read", "Write": "changed", "Edit": "changed",
+            "NotebookEdit": "changed"}.get(tool, "other")
+
+def target(tool, inp):
+    p = inp.get("file_path") or inp.get("path") or inp.get("notebook_path")
+    return p if verb_of(tool) in ("read", "changed") and p else label(tool, inp)
+
+def reply(event, **k):
+    print(json.dumps({"hookSpecificOutput": dict(hookEventName=event, **k)}), flush=True)
+
+def handle(d):
+    from common import DIR, MARKER, MASK_FLAG, prune
+    from scan import scan
+    import private
+
+    ev, cwd, session = d["hook_event_name"], d.get("cwd") or ".", d["session_id"]
+    os.makedirs(DIR, mode=0o700, exist_ok=True)
+    log = os.path.join(DIR, re.sub(r"[^\w\-]", "_", session) + ".jsonl")
+
+    def add(**e):
+        e.update(session=session, t=time.time(), agent=bool(d.get("agent_id")))
+        fd = os.open(log, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+        try:
+            os.write(fd, (json.dumps(e) + "\n").encode("utf-8"))
+        finally:
+            os.close(fd)
+
+    def clean(s):
+        """A label safe to store: listed words and secrets replaced, at most 200 characters."""
+        s = str(s)[:4000]
+        s = private.mask(s)[0].replace(MARKER, "[private]")
+        s = scan(s)[1].replace(os.path.realpath(cwd) + os.sep, "")
+        return s if len(s) <= 200 else s[:197] + "..."
+
+    def sent(source, what, text, **e):
+        n, whole = private.words(text)
+        if len(text) > SCAN_MAX or not whole:
+            e["partial"] = True
+        add(kind="sent", source=source, what=what, chars=len(text), found=scan(text[:SCAN_MAX])[0], private=n, **e)
+
+    # The transcript path holds the project's name, so leave it out if that name is private.
+    transcript = d.get("transcript_path")
+    if private.words(cwd)[0]:
+        transcript = None
+
+    if ev == "SessionStart":
+        prune()
+        here = os.path.dirname(os.path.abspath(__file__))
+        with open(os.path.join(DIR, "view.py"), "w", encoding="utf-8") as f:
+            f.write("# Opens the live view from wherever the plugin is installed.\nimport runpy, sys\n"
+                    f"sys.path.insert(0, {here!r})\nrunpy.run_path({os.path.join(here, 'view.py')!r}, run_name='__main__')\n")
+        add(kind="start", cwd=clean_cwd(cwd, private, MARKER), transcript=transcript)
+        print(json.dumps({"systemMessage": "Live view is recording. In a second terminal: python $HOME/.claude/sharing-view/view.py"}), flush=True)
+        for p in (os.path.join(cwd, "CLAUDE.md"), os.path.join(os.path.expanduser("~"), ".claude", "CLAUDE.md")):
+            if os.path.isfile(p):
+                with open(p, encoding="utf-8", errors="replace") as f:
+                    sent("instructions", "instructions " + clean(p), f.read(SCAN_MAX), id=None)
+        try:
+            g = subprocess.run(["git", "-C", cwd, "log", "-5", "--format=%an %s"], capture_output=True,
+                               encoding="utf-8", errors="replace", timeout=3, stdin=subprocess.DEVNULL)
+            if g.returncode == 0:
+                sent("git", "git snapshot: user name, changed files, recent commits (size approximate)", g.stdout, id=None)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+        return 0
+
+    if ev == "UserPromptSubmit":
+        text = d.get("prompt", "")
+        names = [a or b.rstrip(".,:;!?)") for a, b in re.findall(r'(?:^|\s)@(?:"([^"]{1,400})"|(\S{1,400}))', text)]
+        why = "a listed word" if private.words(text)[0] else \
+              "an @ mention of a listed file" if any(private.listed_path(n, cwd) for n in names) else None
+        if why:
+            add(kind="kept", how="prompt stopped", what=f"your prompt had {why}", id=None, transcript=transcript)
+            sys.stderr.write(f"Not sent: your prompt had {why}.")
+            return 2
+        sent("prompt", "what you typed or pasted", text, id=None, transcript=transcript)
+        return 0
+
+    tool, inp, use = d["tool_name"], d.get("tool_input") or {}, d.get("tool_use_id")
+
+    if ev == "PreToolUse":
+        def refused(reason, what):
+            add(kind="action", verb=verb_of(tool), tool=tool, what=what, ok=False, ran=False, decision="block",
+                reason=reason, id=use, outside=[])
+        if (verb_of(tool) in ("changed", "ran")) and MARKER in json.dumps(inp):
+            refused("would write a placeholder into a file", clean(target(tool, inp)))
+            reply(ev, permissionDecision="deny", permissionDecisionReason=
+                  "This contains a placeholder that stands for hidden text. Writing it would damage the file. Leave that text as it is.")
+            return 0
+        found = private.hits(tool, inp, cwd)
+        for kind in ("file", "private_list"):
+            if kind in found:
+                refused("private list", f"{tool}: something on your private list" + (f" (line {found[kind]})" if found[kind] else ""))
+                reply(ev, permissionDecision="deny", permissionDecisionReason="This is on the user's private list.")
+                return 0
+        for kind, why in (("folder_search", "This would search or copy a folder that holds something on your private list."),
+                          ("word", "This carries a word from your private list."),
+                          ("unchecked", "This is too large to check against your private list.")):
+            if kind in found:
+                add(kind="kept", how="asked", what=clean(target(tool, inp)), id=use)
+                reply(ev, permissionDecision="ask", permissionDecisionReason=why)
+                return 0
+        return 0
+
+    failed = ev == "PostToolUseFailure"
+    resp = d.get("error", "") if failed else d.get("tool_response")
+    what = clean(label(tool, inp))
+    if not failed and os.path.exists(MASK_FLAG):   # a failed command's output cannot be replaced
+        resp, n = private.mask(resp)
+        if n:
+            add(kind="kept", how="masked", what=what, count=n, id=use)
+            reply(ev, updatedToolOutput=resp)
+    text = str(resp) if failed else sent_text(tool, resp)
+    hidden = private.listed_path
+    out = [{"path": "something on your private list" if hidden(p, cwd) else clean(p), "guess": g}
+           for p, g in outside(tool, inp, cwd)]
+    name = clean(target(tool, inp))
+    add(kind="action", verb=verb_of(tool), tool=tool, what=name, ok=not failed, id=use, outside=out)
+    if text:
+        sent("tool", what, text, id=use)
+    return 0
+
+def clean_cwd(cwd, private, marker):
+    return private.mask(cwd)[0].replace(marker, "[private]")
+
+def main():
+    try:
+        d = json.loads(sys.stdin.buffer.read().decode("utf-8", errors="replace"))
+        event, session = d.get("hook_event_name", "?"), d.get("session_id", "?")
+    except Exception as e:
+        return fail("?", "?", type(e).__name__) or 0
+
+    def too_slow():
+        fail(event, session, "took too long")
+        os._exit(0)
+    timer = threading.Timer(LIMIT, too_slow)
+    timer.daemon = True
+    timer.start()
+    try:
+        if os.environ.get("SHARING_VIEW_TEST_FAULT") == "slow":
+            time.sleep(LIMIT + 5)
+        if os.environ.get("SHARING_VIEW_TEST_FAULT") == "crash":
+            raise RuntimeError("test fault")
+        return handle(d)
+    except Exception as e:     # only the type: a message could quote content
+        fail(event, session, type(e).__name__)
+        return 0
+    finally:
+        timer.cancel()
+
+if __name__ == "__main__":
+    sys.exit(main())
