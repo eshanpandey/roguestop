@@ -64,6 +64,21 @@ Claude Code's own memory notes, skills and plugins are already treated that way.
 Also: `--technical` (the earlier detailed view), `--receipt` (what the session did), `--list` (create your private
 list and show where it is).
 
+## The check when Claude finishes
+
+When Claude's final reply says it read or checked files, that tests pass, or that it changed a file, a few lines
+appear under it, comparing that with what Claude Code's transcript shows. Nothing to open. It never blocks Claude
+or sends it back to work, and says nothing when there is no such claim.
+
+    ✖ “All tests pass.”
+        I saw no test run after the last change.
+    ✔ “I updated login.py.”
+        login.py was changed.
+
+A cross means "I saw nothing that shows this", not that Claude lied. When something could have done it out of
+sight (a helper agent, a script, earlier work that was compacted away) it says it can't tell. It never judges
+whether the work is right. Claims worded in other ways are missed.
+
 ## The "why" story
 
 The full view and the page group what happened under each thing you asked, with what Claude said before each step.

@@ -47,7 +47,8 @@ def main():
         shutil.rmtree(state / "req")
         (state / "req").mkdir()
         (state / "script.json").write_text(json.dumps({"main": steps}), encoding="utf-8")
-        mock = subprocess.Popen([sys.executable, str(TRIAL / "tests" / "mock_model.py"), str(port), str(state)])
+        mock = subprocess.Popen([sys.executable, str(TRIAL / "tests" / "mock_model.py"), str(port), str(state)],
+                                env=dict(os.environ, **{k: v for k, v in extra.items() if k == "FINAL"}))
         time.sleep(1.5)
         try:
             code, text = run("-p", prompt, "--permission-mode", "bypassPermissions",
@@ -142,6 +143,14 @@ def main():
     view("bash", "--explain", "off")
     sent, text = session("MAIN-MARK go", [])
     check("explain setting is off again", "one short plain sentence" not in sent, text[-800:])
+
+    # The check when Claude finishes, from the transcript the real Claude Code writes, helpers included.
+    sent, text = session("MAIN-MARK check", [["Read", {"file_path": str(proj / "a.txt")}]],
+                         FINAL="I read a.txt. All tests pass.")
+    check("end check is shown when Claude finishes", "Check of what Claude said" in text and "I saw no test run." in text
+          and "Opened: a.txt." in text, text[-1500:])
+    sent, text = session("MAIN-MARK chat", [], FINAL="Happy to help.")
+    check("no end check when nothing checkable was claimed", "Check of what Claude said" not in text, text[-800:])
 
     # The slash command: handled by the plugin itself (no model call), and the page server outlives the hook.
     sent, text = session("/roguestop-live-view:open", [], SHARING_VIEW_NO_BROWSER="1")

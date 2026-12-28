@@ -216,6 +216,16 @@ def handle(d):
     if private.words(cwd)[0]:
         transcript = None
 
+    if ev == "Stop":
+        import claims
+        path = d.get("transcript_path")
+        results = claims.latest(path, d.get("last_assistant_message")) if path else []
+        if results:
+            hide = lambda s: private.mask(scan(s)[1])[0].replace(MARKER, "[private]")
+            add(kind="check", marks=[r["mark"] for r in results])
+            print(json.dumps({"systemMessage": claims.summary(results, hide)}), flush=True)
+        return 0
+
     if ev == "SessionStart":
         prune()
         here = os.path.dirname(os.path.abspath(__file__))

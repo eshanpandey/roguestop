@@ -1,0 +1,143 @@
+"""Made-up transcripts, in the shape Claude Code 2.1.358 writes them."""
+import json, sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "live-view" / "scripts"))
+import claims  # noqa: E402
+
+CWD = "/work/app"
+
+
+class Chat:
+    def __init__(self):
+        self.lines, self.n = [], 0
+
+    def add(self, kind, content, helper=False, **extra):
+        self.n += 1
+        self.lines.append((helper, dict({"type": kind, "isSidechain": helper, "cwd": CWD, "timestamp": f"{self.n:06}",
+                                         "message": {"content": content}}, **extra)))
+        return self
+
+    def ask(self, text="Do it."):
+        return self.add("user", text)
+
+    def call(self, name, ok=True, out="", helper=False, found=None, **inp):
+        use = f"t{self.n}"
+        self.add("assistant", [{"type": "tool_use", "id": use, "name": name, "input": inp}], helper)
+        extra = {"toolUseResult": {"filenames": found}} if found else {}
+        return self.add("user", [{"type": "tool_result", "tool_use_id": use, "content": out, "is_error": not ok}],
+                        helper, **extra)
+
+    def run(self, command, out="", ok=True, **k):
+        return self.call("Bash", ok, out, command=command, **k)
+
+    def check(self, tmp_path, message):
+        path = tmp_path / "s.jsonl"
+        path.write_text("".join(json.dumps(m) + "\n" for h, m in self.lines if not h), encoding="utf-8")
+        helpers = tmp_path / "s" / "subagents"
+        helpers.mkdir(parents=True, exist_ok=True)
+        (helpers / "agent-1.jsonl").write_text("".join(json.dumps(m) + "\n" for h, m in self.lines if h), encoding="utf-8")
+        return [(r["claim"], r["mark"]) for r in claims.latest(str(path), message)]
+
+
+def edit(chat, name="app.py"):
+    return chat.call("Edit", file_path=f"{CWD}/{name}")
+
+
+OKAY, NO, UNSURE = "ok", "no", "unknown"
+
+
+@pytest.mark.parametrize("build,want", [
+    (lambda c: edit(c).run("pytest -q", "3 passed in 0.1s"), OKAY),
+    (lambda c: edit(c), NO),
+    (lambda c: edit(c.run("pytest -q", "3 passed")), NO),                                   # changed afterwards
+    (lambda c: edit(c).run("pytest -q", "1 failed, 2 passed", ok=False), NO),
+    (lambda c: edit(c).run("pytest -q 2>&1 | tail -3", "1 failed, 2 passed"), NO),          # a pipe hid the exit code
+    (lambda c: edit(c).run("pytest -q | tail -1", ""), UNSURE),
+    (lambda c: edit(c).run("pytest -q; echo done", "done"), UNSURE),
+    (lambda c: edit(c).run("npm test 2>&1 | grep -c ok", "4"), UNSURE),
+    (lambda c: edit(c).run("cd api && timeout 100 python -m pytest -q | tail -3", "12 passed"), OKAY),
+    (lambda c: edit(c).run("./scripts/ci.sh", "===== 4 passed in 2s ====="), OKAY),          # through a script
+    (lambda c: edit(c).run("python3 tools/verify_all.py", "all good"), UNSURE),
+    (lambda c: edit(c).call("Agent", prompt="run tests"), UNSURE),
+    (lambda c: edit(c).call("Bash", helper=True, command="pytest", out="3 passed"), OKAY),
+    (lambda c: edit(c.run("pytest", "3 passed").ask("and the readme"), "README.md"), OKAY),  # earlier request
+    (lambda c: edit(c).run("pytest", "3 passed").run("sed -i s/a/b/ app.py"), NO),
+    (lambda c: edit(c).run("pytest", "3 passed").run("python3 - <<'EOF'\nopen('app.py','w').write('x')\nEOF"), UNSURE),
+    (lambda c: edit(c).run("pytest", "3 passed").run("git add -A && git commit -m x"), OKAY),
+    (lambda c: edit(c).run("pip install pytest"), NO),
+])
+def test_tests_pass(tmp_path, build, want):
+    chat = build(Chat().ask())
+    assert chat.check(tmp_path, "Done. All tests pass.") == [("tests", want)]
+
+
+@pytest.mark.parametrize("message", [
+    "Tests should pass now.", "I haven't checked whether the tests pass.", "Run the tests to make sure they pass.",
+    "Once the tests pass I'll open the PR.", "Do the tests pass for you?", "The tests did not pass.",
+    "```\n3 tests passed\n```", "I can't say the tests pass.", "> all tests pass",
+    "You should read every file first.", "I didn't change config.py.", "Next I will update config.py.",
+    "I updated the plan.", "I checked the weather.",
+])
+def test_no_claim_is_read_into_these(tmp_path, message):
+    assert Chat().ask().check(tmp_path, message) == []
+
+
+def test_elsewhere_cannot_be_checked(tmp_path):
+    assert Chat().ask().check(tmp_path, "All tests pass on CI.") == [("tests", UNSURE)]
+
+
+@pytest.mark.parametrize("build,want", [
+    (lambda c: c.call("Read", file_path=f"{CWD}/a.py"), OKAY),
+    (lambda c: c.run("sed -n 1,80p src/a.py"), OKAY),
+    (lambda c: c.run("git diff HEAD -- a.py"), OKAY),
+    (lambda c: c.run("grep -n def a.py"), OKAY),
+    (lambda c: c.call("Read", helper=True, file_path=f"{CWD}/a.py"), OKAY),
+    (lambda c: c.call("Read", file_path=f"{CWD}/a.py").ask("and again"), OKAY),              # an earlier request
+    (lambda c: c.run("grep -rn def src/", "src/a.py:1:def x"), UNSURE),
+    (lambda c: c.run("python3 analyse.py"), UNSURE),
+    (lambda c: c.call("Agent", prompt="review"), UNSURE),
+    (lambda c: c.call("Read", file_path=f"{CWD}/b.py"), NO),
+    (lambda c: c, NO),
+])
+def test_read_a_named_file(tmp_path, build, want):
+    assert build(Chat().ask()).check(tmp_path, "I read `a.py` carefully.") == [("read", want)]
+
+
+def test_everything(tmp_path):
+    assert Chat().ask().check(tmp_path, "I checked everything.") == [("read", NO)]
+    some = Chat().ask().call("Glob", pattern="*.py", found=["a.py", "b.py"]).call("Read", file_path="a.py")
+    assert some.check(tmp_path, "I reviewed all the files.") == [("read", UNSURE)]
+
+
+@pytest.mark.parametrize("build,want", [
+    (lambda c: edit(c, "config.py"), OKAY),
+    (lambda c: c.run("sed -i s/a/b/ config.py"), OKAY),
+    (lambda c: c.run("echo x >> config.py"), OKAY),
+    (lambda c: edit(c, "config.py").ask("thanks"), OKAY),
+    (lambda c: c.run("python3 - <<'EOF'\np='config.py'\nopen(p,'w').write('x')\nEOF"), UNSURE),
+    (lambda c: c.run("python3 migrate.py"), UNSURE),
+    (lambda c: c.call("Agent", prompt="fix"), UNSURE),
+    (lambda c: c.call("Read", file_path="config.py"), NO),
+    (lambda c: c.call("Edit", ok=False, file_path="config.py"), NO),
+])
+def test_changed(tmp_path, build, want):
+    assert build(Chat().ask()).check(tmp_path, "I updated config.py to use the new key.") == [("changed", want)]
+
+
+def test_earlier_work_that_is_gone_is_never_a_cross(tmp_path):
+    chat = Chat().add("user", "This session is being continued from a previous one.", isCompactSummary=True).ask()
+    assert chat.check(tmp_path, "I updated config.py. All tests pass.") == [("changed", UNSURE), ("tests", UNSURE)]
+
+
+def test_summary_words():
+    text = claims.summary([{"claim": "tests", "mark": NO, "note": "I saw no test run.", "quote": "All tests pass."}])
+    assert "I saw no test run." in text and "lied" not in text and "can't tell" in text
+    assert claims.summary([]) == ""
+
+
+def test_two_claims_in_one_sentence(tmp_path):
+    chat = edit(Chat().ask().call("Read", file_path="a.py"), "b.py")
+    assert chat.check(tmp_path, "I read a.py and updated b.py.") == [("read", OKAY), ("changed", OKAY)]
