@@ -3,7 +3,7 @@ on:
   push:
     branches: [claude/project-thread-hdhfel]
 jobs:
-  cases:
+  plain:
     strategy:
       fail-fast: false
       matrix:
@@ -11,26 +11,21 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: 0b5fb96123a141f248afa060b10c4f6a12a62377
+          path: p45
+      - uses: actions/checkout@v4
+        with:
+          ref: 19cfd2312e34c617febe72b1ed14a95dccd68836
+          path: rc
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Judge fresh cases with 0.4.1 and with this branch (nothing is executed)
+      - name: Plain-words questions (nothing is executed)
         shell: bash
         env:
           PYTHONUTF8: "1"
         run: |
-          pip install -q roguestop==0.4.1
-          old=$(python -c "import roguestop,os;print(os.path.dirname(os.path.dirname(roguestop.__file__)))")
-          for tool in Bash PowerShell; do
-            echo "######## $tool"
-            TOOL=$tool python .tester/judge.py "$old" old.json
-            TOOL=$tool python .tester/judge.py "$PWD/src" new.json
-            python .tester/diff.py old.json new.json
-          done
-      - name: 15 public reports
-        shell: bash
-        env:
-          PYTHONUTF8: "1"
-        run: |
-          pip install -q -e .
-          python eval/public_reports/run.py
+          pip install -q ./p45
+          python -B .tester/plain45.py
