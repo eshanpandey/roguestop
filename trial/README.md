@@ -73,20 +73,24 @@ Claude Code's own memory notes, skills and plugins are already treated that way.
 Also: `--technical` (the earlier detailed view), `--receipt` (what the session did), `--list` (create your private
 list and show where it is).
 
-## The check when Claude finishes
+## The short report when Claude finishes
 
-When Claude's final reply says it read or checked files, that tests pass, or that it changed a file, a few lines
-appear under it, comparing that with what Claude Code's transcript shows. Nothing to open. It never blocks Claude
-or sends it back to work, and says nothing when there is no such claim.
+When Claude's turn changed files, ran tests, or touched something outside the project, a few lines appear under its
+reply. They come from Claude Code's transcript. Nothing to open. It never blocks Claude or sends it back to work.
 
-    ✖ “All tests pass.”
-        I saw no test run after the last change.
-    ✔ “I updated login.py.”
-        login.py was changed.
+    What I saw this time:
+     Changed: login.py
+     The last test run was before the latest change.
+    Check of what Claude said:
+     ✔ “I read auth.py and login.py.”
+         Opened: auth.py, login.py.
+     ? “All tests pass.”
+         I can't confirm this from what I saw.
+     ? Whether the work is right: I can't tell. Try it yourself.
 
-A cross means "I saw nothing that shows this", not that Claude lied. When something could have done it out of
-sight (a helper agent, a script, earlier work that was compacted away) it says it can't tell. It never judges
-whether the work is right. Claims worded in other ways are missed.
+A claim gets a tick or a question mark, never a cross: when the check was tried on public sessions, every cross on a
+real reply was wrong. A question mark does not mean the claim is false. It never judges whether the work is right,
+claims worded in other ways are missed, and files changed by other programs may not be listed.
 
 ## The "why" story
 

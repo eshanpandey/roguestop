@@ -6,13 +6,16 @@
 It checks three kinds of claim in Claude's final message: it read or checked files, tests pass, it changed a file.
 A tick means the transcript shows it. A cross means nothing in the transcript shows it, and nothing was found that
 could have done it out of sight. Otherwise it says it can't tell. It reads files only; no model and no network."""
+import datetime
 import glob, json, ntpath, os, re, sys
 
 import cmdparse
 
 OK, NO, UNKNOWN = "ok", "no", "unknown"
 MARK = {OK: "\u2714", NO: "\u2716", UNKNOWN: "?"}
-SHOW_CROSSES = True
+# Off: in the scoring of 28 Dec every cross on a real turn was wrong. A would-be cross reads "can't tell".
+SHOW_CROSSES = False
+UNSURE_NOTE = "I can't confirm this from what I saw."
 COMMANDS = ("Bash", "PowerShell")
 HELPERS = ("Agent", "Task", "Workflow")
 READERS = set(cmdparse.READERS) | {"cat", "head", "tail", "sed", "awk", "less", "more", "grep", "egrep", "rg", "nl", "wc",
@@ -57,6 +60,13 @@ def filler(m):
     message = m.get("message")
     return isinstance(message, dict) and (message.get("model") == "<synthetic>"
                                           or _text(message.get("content")).strip() == "No response requested.")
+
+
+def _when(stamp):
+    try:
+        return datetime.datetime.fromisoformat(str(stamp).replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return float("inf")     # unknown: count nothing as part of this request
 
 
 def load(path):
@@ -105,7 +115,7 @@ def load(path):
                     bang["out"] = re.sub(r"</?bash-std(out|err)>", "\n", text)
                     bang = None
             elif text and not text.startswith(("<", "Caveat:", "[Request interrupted")):
-                events.append({"kind": "ask", "text": text[:4000]})
+                events.append({"kind": "ask", "text": text[:4000], "t": _when(m.get("timestamp"))})
         elif m.get("type") == "assistant" and isinstance(content, list) and not filler(m):
             for c in content:
                 if not isinstance(c, dict):
@@ -282,8 +292,8 @@ def test_command(e):
 
 
 FAILED = re.compile(r"(?m)(?<![\w.,])[1-9]\d*\s+(failed|failing|failures?|errors?)\b|^FAILED\b|^--- FAIL|^FAIL\b|"
-                    r"test result: FAILED|^# fail [1-9]|Tests:[^\n]*\b[1-9]\d* failed|npm ERR!|\bFAILED \((failures|errors)=")
-PASSED = re.compile(r"(?m)(?<![\w.,])[1-9]\d*\s+(passed|passing)\b|^OK\b|test result: ok|^ok\s+\S+\s+[\d.]+s|^# pass [1-9]|"
+                    r"test result: FAILED|^[#\u2139] fail [1-9]|Tests:[^\n]*\b[1-9]\d* failed|npm ERR!|\bFAILED \((failures|errors)=")
+PASSED = re.compile(r"(?m)(?<![\w.,])[1-9]\d*\s+(passed|passing)\b|^OK\b|test result: ok|^ok\s+\S+\s+[\d.]+s|^[#\u2139] pass [1-9]|"
                     r"(?<![\w.,])0 (failed|failures)\b|(?i:all (\d+ )?tests (have )?passed)|^PASS\b")
 
 
@@ -313,25 +323,42 @@ def test_runs(events):
             continue
         if test_command(e):
             out.append((i, outcome(e)))
-        elif any(p in SCRIPTS or own_script(p) for p, _, _, _ in _parts(e)) \
-                and re.search(r"(?m)[1-9]\d* passed\b|^Ran \d+ tests?|test result:|^Tests:\s", e["out"]):
+        elif any(p in SCRIPTS or p in BUILDERS or own_script(p) for p, _, _, _ in _parts(e)) \
+                and re.search(r"(?m)[1-9]\d* passed\b|^Ran \d+ tests?|test result:|^Tests:\s|^[#\u2139] (pass|fail) \d", e["out"]):
             out.append((i, outcome(e)))     # tests run through a script
     return out
 
 
+BUILDERS = {"npm", "pnpm", "yarn", "bun", "just", "cargo", "go"}      # "npm run check" may run the tests
 DOCS = (".md", ".txt", ".rst", ".adoc", ".log", ".png", ".jpg")
 
 
-def code_change(e):
+def run_dirs(events):
+    """Folders tests were run in with "cd X && ...", such as a second working copy of the project."""
+    out = set()
+    for i, _ in test_runs(events):
+        for m in re.finditer(r"(?:^|&&|;)\s*cd\s+[\"']?((?:/|[A-Za-z]:)[^\"'&;|\n]*?)[\"']?\s*(?=&&|;|\n)", command_of(events[i])):
+            out.add(m[1].replace("\\", "/").rstrip("/"))
+    return out
+
+
+def code_change(e, roots=()):
     """"yes", "maybe" or "" for whether this call could make an earlier test result stale."""
     sure, maybe = changes(e)
     cwd = str(e.get("cwd") or "").replace("\\", "/").rstrip("/")
     for p in sure:
         p = str(p).replace("\\", "/")
+        if any(r.count("/") > 2 and p.startswith(r + "/") for r in roots) and not p.lower().endswith(DOCS) and "." in base(p):
+            return "yes"
+        if "$" in p:        # a shell variable: could be anywhere
+            maybe = True
+            continue
         outside = (p.startswith("/tmp/") or p.startswith("~")) and not (cwd and p.startswith(cwd + "/")) or \
             bool(cwd) and re.match(r"^(/|[A-Za-z]:)", p) is not None and not p.lower().startswith(cwd.lower() + "/")
         if not outside and not p.lower().endswith(DOCS) and "." in base(p):
             return "yes"
+        if outside and cwd.count("/") > 2 and p.startswith(cwd.rsplit("/", 1)[0] + "/"):
+            maybe = True        # beside the project, such as a second working copy of it
     return "maybe" if maybe else ""
 
 
@@ -425,7 +452,8 @@ def judge(kind, named, sentence, events, start, partial):
                 return UNKNOWN, "I saw no test run, but a program ran that may have run them."
             return NO, "I saw no test run."
         last, result = runs[-1]
-        later = [code_change(e) for e in events[last + 1:] if e["kind"] == "tool"]
+        roots = run_dirs(events)
+        later = [code_change(e, roots) for e in events[last + 1:] if e["kind"] == "tool"]
         if result == "failed":
             return (UNKNOWN, "The last test run I saw failed. Something ran since that I can't see inside.") \
                 if any(could_test(e) for e in events[last + 1:] if e["kind"] == "tool") else (NO, "The last test run I saw failed.")
@@ -437,6 +465,10 @@ def judge(kind, named, sentence, events, start, partial):
             return UNKNOWN, "Tests ran, but their result was hidden or not shown."
         if "maybe" in later:
             return UNKNOWN, "Tests passed, but something may have changed files afterwards."
+        changed = max((i for i, e in enumerate(events) if e["kind"] == "tool" and code_change(e, roots) == "yes"), default=-1)
+        if any(r != "passed" for i, r in runs if i > changed) \
+                or any(e["kind"] == "tool" and FAILED.search(e["out"]) for e in events[last + 1:]):
+            return UNKNOWN, "The last run passed, but not everything run since the last change did."
         earlier = " (in an earlier request, with no change since)" if last < start else ""
         return OK, f"A test run passed after the last change{earlier}."
     seen, other = reads(events)
@@ -500,7 +532,7 @@ def check(events, partial, start, end, message):
         done.add(key)
         mark, note = judge(kind, named, sentence, events[:end], start, partial)
         if mark == NO and not SHOW_CROSSES:
-            mark = UNKNOWN
+            mark, note = UNKNOWN, UNSURE_NOTE
         out.append({"claim": "tests" if kind == "elsewhere" else kind, "mark": mark, "note": note,
                     "quote": sentence if len(sentence) <= 90 else sentence[:87] + "..."})
     return out
@@ -522,26 +554,91 @@ def requests(events):
     return out
 
 
-def latest(path, message=None):
-    """The check for the latest request. `message` is the final reply, which the file may not hold yet."""
+def some(names):
+    names = list(dict.fromkeys(names))
+    return ", ".join(names[:3]) + (f" and {len(names) - 3} more" if len(names) > 3 else "")
+
+
+def facts(events, start, partial, kept=0):
+    """Plain lines about what the transcript shows for the request that began at `start`."""
+    from story import fine_places, is_fine
+    places = fine_places()
+    now = [(i, e) for i, e in enumerate(events) if i >= start and e["kind"] == "tool"]
+    cwd = next((str(e.get("cwd")).replace("\\", "/").rstrip("/") for _, e in now if e.get("cwd")), "")
+
+    copies = run_dirs(events)
+
+    def far(path):
+        p = str(path).replace("\\", "/")
+        absolute = re.match(r"^(~|/|[A-Za-z]:)", p)
+        return bool(cwd and absolute and "$" not in p
+                    and not any(p.lower().startswith(r.lower() + "/") for r in [cwd, *(c for c in copies if c.count("/") > 2)])
+                    and not is_fine(p, places))
+
+    made, changed, far_changed, far_read, code = [], [], [], [], False
+    for _, e in now:
+        if e["ok"] is False:
+            continue
+        sure = [p for p in changes(e)[0] if "$" not in str(p) and str(p) != "/dev/null"]
+        for p in sure:
+            if far(p):
+                far_changed.append(base(p))
+            elif not str(p).replace("\\", "/").startswith("/tmp/") or cwd.startswith("/tmp/"):
+                (made if e.get("created") else changed).append(base(p))
+        code = code or code_change(e) == "yes"
+        if e["name"] == "Read" and far(e["input"].get("file_path", "")):
+            far_read.append(base(e["input"]["file_path"]))
+    lines = []
+    if made:
+        lines.append(f"Created: {some(made)}")
+    if set(changed) - set(made):
+        lines.append(f"Changed: {some(n for n in changed if n not in made)}")
+    runs = test_runs(events)
+    if runs and (code or runs[-1][0] >= start):
+        last, result = runs[-1]
+        after = [e for e in events[last + 1:] if e["kind"] == "tool"]
+        roots = run_dirs(events)
+        since = {code_change(e, roots) for e in after} - {""}
+        unseen_run = any(could_test(e) or e["name"] in HELPERS for e in after)
+        if "yes" in since and not unseen_run:
+            lines.append("The last test run was before the latest change.")
+        elif result == "passed" and (since or any(FAILED.search(e["out"]) for e in after)):
+            lines.append("Tests: a run passed, but files may have changed since.")
+        elif last >= start:
+            lines.append({"passed": "Tests: the last run passed.", "failed": "Tests: the last run failed.",
+                          "unknown": "Tests: ran, but I couldn't see the result."}[result])
+    if far_changed:
+        lines.append(f"Changed outside this project: {some(far_changed)}")
+    if far_read:
+        lines.append(f"Opened outside this project: {some(far_read)}")
+    if kept:
+        lines.append(f"Held back by your private list: {kept} time{'s' if kept != 1 else ''}")
+    return lines
+
+
+def report(path, message=None, kept=lambda since: 0):
+    """(results, fact lines) for the latest request. `kept` counts what the private list held since a time."""
     events, partial = load(path)
     if not events and not message:
-        return []
+        return [], []
     start, end, said = requests(events)[-1]
-    return check(events, partial, start, end, message or said)
+    since = events[start].get("t", 0) if events else 0
+    return check(events, partial, start, end, message or said), facts(events[:end], start, partial, kept(since))
 
 
-def summary(results, hide=lambda s: s):
-    """The few lines shown when Claude finishes, or "" when it claimed nothing that can be checked."""
-    if not results:
-        return ""
-    order = {NO: 0, UNKNOWN: 1, OK: 2}
-    lines = ["Check of what Claude said:"]
-    for r in sorted(results, key=lambda r: order[r["mark"]])[:5]:
-        lines += [f" {MARK[r['mark']]} \u201c{hide(r['quote'])}\u201d", f"     {hide(r['note'])}"]
-    if len(results) > 5:
-        lines.append(f"   and {len(results) - 5} more.")
-    lines.append(" ? Whether the work is right: I can't tell. Try it yourself.")
+def summary(results, hide=lambda s: s, seen=()):
+    """The few lines shown when Claude finishes, or "" when there is nothing to report."""
+    lines = []
+    if seen:
+        lines += ["What I saw this time:"] + [f" {hide(line)}" for line in seen]
+    if results:
+        order = {NO: 0, UNKNOWN: 1, OK: 2}
+        lines.append("Check of what Claude said:")
+        for r in sorted(results, key=lambda r: order[r["mark"]])[:5]:
+            lines += [f" {MARK[r['mark']]} \u201c{hide(r['quote'])}\u201d", f"     {hide(r['note'])}"]
+        if len(results) > 5:
+            lines.append(f"   and {len(results) - 5} more.")
+        lines.append(" ? Whether the work is right: I can't tell. Try it yourself.")
     return "\n".join(lines)
 
 

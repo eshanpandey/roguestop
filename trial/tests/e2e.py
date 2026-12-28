@@ -147,7 +147,7 @@ def main():
     # The check when Claude finishes, from the transcript the real Claude Code writes, helpers included.
     sent, text = session("MAIN-MARK check", [["Read", {"file_path": str(proj / "a.txt")}]],
                          FINAL="I read a.txt. All tests pass.")
-    check("end check is shown when Claude finishes", "Check of what Claude said" in text and "I saw no test run." in text
+    check("end check is shown when Claude finishes", "Check of what Claude said" in text and "I can't confirm this from what I saw." in text
           and "Opened: a.txt." in text, text[-1500:])
     sent, text = session("MAIN-MARK chat", [], FINAL="Happy to help.")
     check("no end check when nothing checkable was claimed", "Check of what Claude said" not in text, text[-800:])

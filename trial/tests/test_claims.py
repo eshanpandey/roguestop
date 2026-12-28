@@ -5,7 +5,13 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "live-view" / "scripts"))
-import claims  # noqa: E402
+import claims
+
+
+@pytest.fixture(autouse=True)
+def crosses(monkeypatch):
+    """The judging is tested with crosses shown; what people see has them off (test_no_cross_is_shown)."""
+    monkeypatch.setattr(claims, "SHOW_CROSSES", True)  # noqa: E402
 
 CWD = "/work/app"
 
@@ -39,7 +45,7 @@ class Chat:
         helpers = tmp_path / "s" / "subagents"
         helpers.mkdir(parents=True, exist_ok=True)
         (helpers / "agent-1.jsonl").write_text("".join(json.dumps(m) + "\n" for h, m in self.lines if h), encoding="utf-8")
-        return [(r["claim"], r["mark"]) for r in claims.latest(str(path), message)]
+        return [(r["claim"], r["mark"]) for r in claims.report(str(path), message)[0]]
 
 
 def edit(chat, name="app.py"):
@@ -169,3 +175,27 @@ def test_a_list_of_three_is_three_claims(tmp_path):
     assert claims.claims("I opened config.yaml, updated yesterday by CI.")[0][0] == "read"
     assert len(claims.claims("I opened config.yaml, updated yesterday by CI.")) == 1
     assert [c[1] for c in claims.claims("I updated a.py and read b.py.")] == [["a.py"], ["b.py"]]
+
+
+def test_no_cross_is_shown(tmp_path, monkeypatch):
+    monkeypatch.setattr(claims, "SHOW_CROSSES", False)
+    chat = Chat().ask()
+    chat.check(tmp_path, "All tests pass.")
+    results, _ = claims.report(str(tmp_path / "s.jsonl"), "All tests pass.")
+    assert [(r["mark"], r["note"]) for r in results] == [(claims.UNKNOWN, claims.UNSURE_NOTE)]
+
+
+def test_what_was_seen_is_listed_without_a_claim(tmp_path):
+    chat = Chat().ask().run("pytest -q", "3 passed")
+    chat = edit(chat, "app.py").call("Read", file_path="/elsewhere/notes.txt")
+    chat.check(tmp_path, "Done.")
+    results, seen = claims.report(str(tmp_path / "s.jsonl"), "Done.", lambda since: 1)
+    assert results == []
+    assert seen == ["Changed: app.py", "The last test run was before the latest change.",
+                    "Opened outside this project: notes.txt", "Held back by your private list: 1 time"]
+    assert claims.summary(results, seen=seen).startswith("What I saw this time:\n Changed: app.py")
+
+
+def test_a_later_single_file_pass_does_not_cover_a_failed_run(tmp_path):
+    chat = edit(Chat().ask(), "app.py").run("pytest -q", "1 failed", ok=False).run("pytest a_test.py", "1 passed")
+    assert chat.check(tmp_path, "All tests pass.") == [("tests", UNSURE)]

@@ -217,14 +217,22 @@ def handle(d):
     if private.words(cwd)[0]:
         transcript = None
 
+    def kept_since(t):
+        try:
+            with open(log, encoding="utf-8") as f:
+                lines = [json.loads(line) for line in f if '"kept"' in line]
+        except (OSError, ValueError):
+            return 0
+        return sum(1 for e in lines if e.get("kind") == "kept" and e.get("t", 0) >= t - 2)
+
     if ev == "Stop":
         import claims
         path = d.get("transcript_path")
-        results = claims.latest(path, d.get("last_assistant_message")) if path else []
-        if results:
+        results, seen = claims.report(path, d.get("last_assistant_message"), kept_since) if path else ([], [])
+        if results or seen:
             hide = lambda s: private.mask(scan(s)[1])[0].replace(MARKER, "[private]")
             add(kind="check", marks=[r["mark"] for r in results])
-            print(json.dumps({"systemMessage": "\n" + claims.summary(results, hide)}), flush=True)    # under "Stop says:"
+            print(json.dumps({"systemMessage": "\n" + claims.summary(results, hide, seen)}), flush=True)    # under "Stop says:"
         return 0
 
     if ev == "SessionStart":
