@@ -43,7 +43,7 @@ def main():
     code, text = run("plugin", "install", "roguestop-live-view@roguestop-trial")
     check("plugin install", code == 0, text)
 
-    def session(prompt, steps, **extra):
+    def session(prompt, steps, *flags, **extra):
         shutil.rmtree(state / "req")
         (state / "req").mkdir()
         (state / "script.json").write_text(json.dumps({"main": steps}), encoding="utf-8")
@@ -52,7 +52,7 @@ def main():
         time.sleep(1.5)
         try:
             code, text = run("-p", prompt, "--permission-mode", "bypassPermissions",
-                             "--output-format", "stream-json", "--verbose", **extra)
+                             "--output-format", "stream-json", "--verbose", *flags, **extra)
         finally:
             mock.terminate()
             mock.wait()
@@ -176,6 +176,9 @@ def main():
 
     sent, text = session("MAIN-MARK tell me about Zebrafinch", [])
     check("prompt with a listed word is not sent", "tell me about" not in sent, text[-800:])
+    sent, text = session("MAIN-MARK carry on", [], "--continue")
+    check("a stopped prompt is not sent with the next one", "MAIN-MARK carry on" in sent and "tell me about" not in sent,
+          sent[-800:] + text[-800:])
 
     view("bash", "--mask", "on")
     sent, text = session("MAIN-MARK again", [["Bash", {"command": "cat a.txt"}]])

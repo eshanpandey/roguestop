@@ -270,8 +270,12 @@ def handle(d):
               "an @ mention of a listed file" if any(private.listed_path(n, cwd) for n in names) else None
         if why:
             add(kind="kept", how="prompt stopped", what=f"your prompt had {why}", id=None, transcript=transcript)
-            sys.stderr.write(f"Not sent: your prompt had {why}.")
-            return 2
+            has = "has a word" if why == "a listed word" else "mentions a file"
+            # "block" takes the message out of the conversation. Stopping with "continue" would send it next time.
+            print(json.dumps({"decision": "block", "reason":
+                  f"Not sent: your message {has} on your private list. To change that, type /roguestop-live-view:open "
+                  "and press Remove next to it."}), flush=True)
+            return 0
         sent("prompt", "what you typed or pasted", text, id=None, transcript=transcript)
         return 0
 
