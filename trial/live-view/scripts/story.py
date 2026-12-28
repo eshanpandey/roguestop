@@ -331,7 +331,7 @@ def build(events, extra=(), problems=(), paused=False, list_state=None, places=N
     if stopped_files:
         stopped.append(f"Claude tried to open {many(stopped_files, 'thing')} on it and was stopped.")
     if stopped_prompts:
-        stopped.append(f"{many(stopped_prompts, 'message')} from you was not sent.")
+        stopped.append(f"{many(stopped_prompts, 'message')} from you {'was' if stopped_prompts == 1 else 'were'} not sent.")
     if hidden:
         stopped.append(f"{many(sum(hidden.values()), 'private word')} hidden.")
     kept = stopped_files + stopped_prompts + len(hidden)
