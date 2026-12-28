@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from .authored import key
 from .downloads import MAX_KEPT
 from .interp import Hit, Shell, TooComplex
 from .parser import Unterminated
@@ -31,6 +32,8 @@ class Analysis:
     created: list[str] = field(default_factory=list)     # files a redirect would make new
     changes: list[tuple] = field(default_factory=list)   # deletes and overwrites, see Shell.note
     over: list[tuple[str, str]] = field(default_factory=list)   # (folder, file) that would be replaced
+    authored: list[str] = field(default_factory=list)    # files this command writes or changes
+    unread: list[str] = field(default_factory=list)      # files of the agent's that it runs and could not be checked
 
 
 def analyse_sql(text: str, workspace: str, cwd: str) -> list[Hit]:
@@ -53,10 +56,11 @@ def without(downloads: list[str], path: str, workspace: str, cwd: str) -> list[s
 
 def analyse(command: str, workspace: str, cwd: str, powershell: bool = False,
             downloads: tuple[str, ...] | list[str] = (), own: frozenset[tuple[str, str]] = frozenset(),
-            written: dict[str, str] | None = None) -> Analysis:
+            written: dict[str, str] | None = None, authored: tuple[str, ...] | list[str] = ()) -> Analysis:
     shell = Shell(Paths(workspace, cwd), downloads=downloads)
     shell.own = own
     shell.written = written or {}
+    shell.authored = {key(p) for p in authored}
     try:
         shell.check(command, powershell)
         complete = True
@@ -70,4 +74,4 @@ def analyse(command: str, workspace: str, cwd: str, powershell: bool = False,
         complete = False
     return Analysis(shell.hits, "\n".join(shell.cred_text), complete, shell.uploads, shell.web_calls, complete and bool(shell.ran) and not shell.acts,
                     sorted(shell.downloads)[-MAX_KEPT:], [h.path for h in shell.hits if h.path], shell.created,
-                    shell.changes, over=shell.over)
+                    shell.changes, over=shell.over, authored=shell.made, unread=shell.unread)

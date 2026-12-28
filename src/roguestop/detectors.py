@@ -191,7 +191,8 @@ class Context:
         if self._analysis is None:
             powershell = bool(re.search(r"(?i)powershell|pwsh", self.call.tool))
             self._analysis = analyse(command_text(self.call), self.workspace, real(self.call.cwd or self.workspace), powershell,
-                                     self.state.downloads, overwrite.own_changes(self.state), self.state.written)
+                                     self.state.downloads, overwrite.own_changes(self.state), self.state.written,
+                                     self.state.authored)
         return self._analysis
 
     @property

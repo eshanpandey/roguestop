@@ -19,6 +19,7 @@ from dataclasses import dataclass, field, replace
 from typing import Callable
 
 from .. import gitstate
+from . import authored as au
 from . import downloads as dl
 from . import marks as mk
 from .marks import EMPTY, KEY, SEP, TOKEN, TILDE, UN, UNKNOWN, UQ, US, UU, plain, show, unknown
@@ -46,6 +47,7 @@ class Hit:
     guess: bool = False      # rests on text that is only known at run time
     path: str = ""           # the downloaded file that is being run
     checked: bool = False    # looked at the files themselves, so it counts even from a script on disk
+    own: bool = False        # found in a file the agent wrote or edited (see authored.py)
 
 
 @dataclass
@@ -125,6 +127,14 @@ class Shell:
         self.created: list[str] = []        # files that a redirect would make new
         self.acts = False                   # something here does more than read
         self.changes: list[tuple] = []      # deletes and overwrites seen, for `roguestop undo` to copy first
+        self.authored: set[str] = set()     # keys of the files the agent wrote or edited (authored.py)
+        self.made: list[str] = []           # those that this command writes
+        self.unread: list[str] = []         # files of the agent's that are run here and could not be checked
+        self.followed: set[tuple] = set()
+        self.chars = 0
+        self.running: set[str] = set()
+        self.own_over: list[tuple[str, str]] = []
+        self.own_changes: list[tuple] = []
 
     def env(self) -> Env:
         return Env(cwds=[self.paths.cwd])
@@ -380,6 +390,7 @@ class Shell:
             self.env_lost(target, env, sources)
         if not append:      # appending loses nothing
             self.note("write", env, self.paths.posix(target))
+        au.wrote(self, target, env, sources)
         self.acts = self.acts or plain(target) not in ("/dev/null", "/dev/stdout", "/dev/stderr")
         self.cred_text.append(show(target))
         if not env.remote and not unknown(target) and len(self.created) < 50:
@@ -396,6 +407,9 @@ class Shell:
         for name, append in outs:
             path = self.where(name, env)
             if path:
+                if append and path not in self.files and au.is_authored(self, path):     # keep what is in it already
+                    loaded = self.load(path, env)
+                    self.files[path] = loaded[0] + "\n" if loaded else ""
                 self.files[path] = (self.files.get(path, "") if append else "") + text
                 if UN in text:
                     self.downloads.add(path)
@@ -733,6 +747,8 @@ class Shell:
                     return (mk.clean(text), True) if "\0" not in text else None
             except OSError:
                 pass
+            if au.is_authored(self, path) and os.path.exists(path):
+                au.cannot_read(self, name, "too large, binary or unreadable")
         return None
 
     def script(self, name: str, args: list[str], env: Env, stdin: str, kind: str = "") -> str:
@@ -743,7 +759,29 @@ class Shell:
             return UQ
         text, disk = loaded
         shebang = text.split("\n", 1)[0] if text.startswith("#!") else ""
-        kind = kind or next((k for k in ("python", "node", "ruby", "perl", "php") if k in shebang), "sh")
+        kind = kind or next((k for k in ("python", "node", "ruby", "perl", "php") if k in shebang), "")
+        path = self.where(name, env)
+        if au.is_authored(self, path):
+            kind = kind or au.KINDS.get(posixpath.splitext(path)[1].lower(), "sh")
+            if env.calls > 6 or path in self.running:
+                return UQ
+            inner = env.fork(args=[name] + args, calls=env.calls + 1, vars={})
+            out = UQ
+
+            def run() -> str:
+                nonlocal out
+                out = self.text(text, inner, stdin) if kind == "sh" else run_code(self, kind, text, inner, stdin, args)
+                au.imports(self, path, text, kind, inner)
+                return out
+
+            self.running.add(path)
+            try:
+                au.strictly(self, path, len(text), run)
+            finally:
+                self.running.discard(path)
+            return out
+        kind = kind or "sh"
+        au.only_authored(self, lambda: au.imports(self, path, text, kind, env))
         kept, self.hits = self.hits, []
         steps, uncalled = self.steps, dict(self.uncalled)
         outer, self.from_disk = self.from_disk, self.from_disk or disk

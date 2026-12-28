@@ -16,6 +16,7 @@ from .. import lazyre as re
 from . import code as code_rules
 from .git import run_git
 from .interp import TEMP_VARS, Env, decode, printf
+from . import authored as au
 from . import downloads as dl
 from .marks import COMMA, GLOBS, KEY, TOKEN, UN, UNKNOWN, UQ, US, UU, plain, show, unknown
 from .parser import ansi_c
@@ -95,6 +96,7 @@ def _run_program(sh: "Shell", fields: list[str], env: Env, stdin: str, bent: boo
             env.args, env.calls = saved
     note_reads(sh, name, args, env)
     sh.ran += 1
+    au.follow(sh, name, args, env)
     if "/" in raw or "\\" in raw or sh.paths.windows or (name not in HANDLERS and name not in WRAPPERS):
         dl.runs(sh, raw, env, script=False)
     dl.starts(sh, name, args, env)
@@ -525,6 +527,8 @@ def mv(sh: "Shell", name: str, args: list[str], env: Env, stdin: str) -> str:
 def judge_move(sh: "Shell", env: Env, sources: list[str], dest: str | None) -> None:
     if dest:
         sh.note("move", env, [sh.paths.posix(s) for s in sources], sh.paths.posix(dest))
+    if dest and sources:
+        au.wrote(sh, dest, env, sources)
     if len(sources) == 1 and dest and (to := sh.where(dest, env)) and (text := sh.read(sources[0], env)) != UQ:
         sh.files[to] = text
     for src in sources:
@@ -1255,6 +1259,8 @@ def sed(sh: "Shell", name: str, args: list[str], env: Env, stdin: str) -> str:
     if any(re.match(r"-[a-zA-Z]*i|--in-place", o) for o in opts):
         for op in ops:      # the script is among them, but names no file
             sh.note("write", env, sh.paths.posix(op))
+            if os.path.isfile(real(sh.where(op, env) or "")):
+                au.wrote(sh, op, env)
             if "/" in op or op.startswith("."):
                 sh.write(op, env, edits=True)
     return decode("sed", args, stdin) or stdin or UQ
@@ -1288,6 +1294,8 @@ def run_interpreter(sh: "Shell", name: str, args: list[str], env: Env, stdin: st
                 body = m.group(1) or (args[i + 1] if i + 1 < len(args) else "")
                 return run_code(sh, kind, body, env, stdin, args[i + 2:], bent)
             if a == "-m" or a.startswith("-m"):
+                mod = plain(a[2:] or (args[i + 1] if i + 1 < len(args) else ""))
+                au.module(sh, mod, args[i + (1 if a[2:] else 2):], env)
                 return UQ
             if a in ("-W", "-X"):
                 i += 2

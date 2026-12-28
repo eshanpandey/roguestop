@@ -89,6 +89,9 @@ class Engine:
             findings.extend(f for f in found if f.rule_id not in self.policy.disabled_rules)
         if not unchecked:
             findings.extend(d.custom_rules(ctx))
+            if ctx._analysis and ctx._analysis.unread:      # recorded in the log, not asked about
+                findings.append(Finding("not_checked", Severity.LOW, "Runs files the agent wrote that could not be checked: "
+                                        + ", ".join(ctx._analysis.unread[:5])))
         findings = _dedupe(findings)
 
         verdict = Verdict(decide(self.policy.mode, findings), findings, problems)
