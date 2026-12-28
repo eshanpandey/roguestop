@@ -125,7 +125,7 @@ A real command that RogueStop judged wrongly is the most useful thing you can se
 
 | | Update | Uninstall |
 | --- | --- | --- |
-| Plugin | `/plugin marketplace update roguestop`, then `/plugin update roguestop@roguestop` | `/plugin uninstall roguestop@roguestop` |
+| Plugin | In a terminal: `claude plugin marketplace update roguestop`, then `claude plugin update roguestop@roguestop`, then restart Claude Code | `/plugin uninstall roguestop@roguestop` |
 | Package | `pipx upgrade roguestop` or `uv tool upgrade roguestop` | `roguestop uninstall` **first**, then `pipx uninstall roguestop` or `uv tool uninstall roguestop` |
 
 `roguestop uninstall` takes the hooks out of your agents. If you removed the package first, Gemini CLI and Copilot CLI refuse every command because the hook they call is gone: `uvx roguestop uninstall` fixes that. Your log and any undo copies stay in `~/.roguestop` until you delete them.

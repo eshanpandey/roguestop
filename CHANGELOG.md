@@ -13,6 +13,7 @@
 ### Changed
 
 * These now run without a question: `git branch -d`, clearing a package manager's download cache, and `git restore <file>` when only the agent's own edits are lost.
+* The question now says that answering Yes runs the call once, and a refusal shows how to allow it.
 * Reading a web response in PowerShell to show its text is no longer treated as running it.
 
 Earlier versions are described in the [GitHub releases](https://github.com/eshanpandey/roguestop/releases).
