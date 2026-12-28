@@ -1,6 +1,6 @@
 {
   "name": "roguestop-live-view",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Trial: a local live view of what your agent read, changed, ran and sent, your own private list, and a receipt.",
   "author": {"name": "eshanpandey"},
   "license": "Apache-2.0"

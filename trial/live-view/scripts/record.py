@@ -59,16 +59,66 @@ def outside(tool, inp, cwd):
         hits += [(p, True) for p in dict.fromkeys(named) if is_outside(p, cwd)]
     return hits[:20]
 
+def page_address(text):
+    """Whether the text points at the page's server on this computer."""
+    from common import DIR
+    try:
+        with open(os.path.join(DIR, "server.json"), encoding="utf-8") as f:
+            port = int(json.load(f)["port"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+    return bool(re.search(rf"(?i)(?:127\.\d+\.\d+\.\d+|localhost|\[::1\]|0\.0\.0\.0|127\.1):{port}\b", text))
+
+def open_page():
+    """Starts the page's server on its own, so that it outlives this hook. It opens the browser itself."""
+    from common import DIR, OFF_FLAG
+    here = os.path.dirname(os.path.abspath(__file__))
+    launcher(DIR, here)
+    args = dict(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
+    command = [sys.executable, os.path.join(here, "serve.py")]
+    if os.name != "nt":
+        subprocess.Popen(command, start_new_session=True, **args)
+        return
+    flags = 0x00000008 | 0x00000200          # no console, own process group
+    try:
+        subprocess.Popen(command, creationflags=flags | 0x01000000, **args)     # and outside the caller's job
+    except OSError:
+        subprocess.Popen(command, creationflags=flags, **args)
+
+def launcher(folder, here):
+    """view.py in a fixed place, wherever the plugin is installed."""
+    with open(os.path.join(folder, "view.py"), "w", encoding="utf-8") as f:
+        f.write("# Opens the live view from wherever the plugin is installed.\nimport runpy, sys\n"
+                f"sys.path.insert(0, {here!r})\nrunpy.run_path({os.path.join(here, 'view.py')!r}, run_name='__main__')\n")
+
+def alarm(e):
+    """Why this step is worth interrupting for, or ""."""
+    from story import fine_places, is_fine
+    does, places = e.get("does") or {}, fine_places()
+    if does.get("deletes"):
+        return "something was deleted"
+    far = [w["path"] for w in does.get("writes", []) if w.get("outside")]
+    if e.get("verb") == "changed" and e.get("ok"):
+        far += [o["path"] for o in e.get("outside") or []]
+    return "a file outside this project was changed" if any(not is_fine(p, places) for p in far) else ""
+
 def touches_our_settings(tool, inp, cwd):
     """The agent must not mark places as fine, pause recording or rewrite the log."""
     from common import DIR
     from private_data import without_elsewhere
     command = inp.get("command")
     if tool in COMMAND_TOOLS and isinstance(command, str):
-        if re.search(r"view\.py[^\n;|&]*--(fine|pause|only|delete|mask|statusline|explain)", command):
+        if re.search(r"view\.py[^\n;|&]*--(fine|pause|only|delete|mask|statusline|explain|page)", command):
+            return True
+        # The page has the buttons: the agent may not start it, reach it, or type the command that opens it.
+        if re.search(r"\bserve\.py\b|\bimport\s+serve\b|-m\s+serve\b|roguestop-live-view:open", command):
+            return True
+        if page_address(command):
             return True
         return bool(re.search(r"(always-fine\.txt|[\\/]sharing-view[\\/]|\.roguestop)", without_elsewhere(command))
                     and verb_changes(tool, command))
+    if page_address(str(inp.get("url") or "")):
+        return True
     if verb_of(tool) != "changed":
         return False
     p = str(inp.get("file_path") or inp.get("notebook_path") or "")
@@ -112,12 +162,19 @@ def reply(event, **k):
     print(json.dumps({"hookSpecificOutput": dict(hookEventName=event, **k)}), flush=True)
 
 def handle(d):
-    from common import DIR, EXPLAIN, EXPLAIN_FLAG, MARKER, MASK_FLAG, prune, recording
+    from common import DIR, EXPLAIN, EXPLAIN_FLAG, MARKER, MASK_FLAG, OFF_FLAG, prune, recording
     from scan import scan
     import private
 
     ev, cwd, session = d["hook_event_name"], d.get("cwd") or ".", d["session_id"]
     os.makedirs(DIR, mode=0o700, exist_ok=True)
+    if ev == "UserPromptSubmit" and re.fullmatch(r"\s*/(?:roguestop-live-view:)?open\s*", d.get("prompt", "")):
+        open_page()      # done here, so no model call is made and Claude is not involved
+        print(json.dumps({"continue": False, "stopReason": "Opening your live view in your browser. If nothing "
+                          "opens, run: python $HOME/.claude/sharing-view/view.py --page"}), flush=True)
+        return 0
+    if os.path.exists(OFF_FLAG):
+        return 0
     log = os.path.join(DIR, re.sub(r"[^\w\-]", "_", session) + ".jsonl")
 
     on = recording(cwd)
@@ -162,15 +219,18 @@ def handle(d):
     if ev == "SessionStart":
         prune()
         here = os.path.dirname(os.path.abspath(__file__))
-        with open(os.path.join(DIR, "view.py"), "w", encoding="utf-8") as f:
-            f.write("# Opens the live view from wherever the plugin is installed.\nimport runpy, sys\n"
-                    f"sys.path.insert(0, {here!r})\nrunpy.run_path({os.path.join(here, 'view.py')!r}, run_name='__main__')\n")
+        launcher(DIR, here)
         add(kind="start", cwd=clean_cwd(cwd, private, MARKER), transcript=transcript)
-        state = "is recording" if on else "is NOT recording this session (paused, or this folder is not on your list)"
-        out = {"systemMessage": f"Live view {state}. In a second terminal: python $HOME/.claude/sharing-view/view.py"}
+        out, told = {}, os.path.join(DIR, "welcomed")
+        if not on:
+            out["systemMessage"] = "Live view is NOT recording this session (paused, or this folder is not on your list)."
+        elif not os.path.exists(told):     # once; after that it stays quiet unless something is wrong
+            open(told, "w").close()
+            out["systemMessage"] = "Live view is on. To see it, type /roguestop-live-view:open"
         if on and os.path.exists(EXPLAIN_FLAG):
             out["hookSpecificOutput"] = {"hookEventName": ev, "additionalContext": EXPLAIN}
-        print(json.dumps(out), flush=True)
+        if out:
+            print(json.dumps(out), flush=True)
         for p in (os.path.join(cwd, "CLAUDE.md"), os.path.join(os.path.expanduser("~"), ".claude", "CLAUDE.md")):
             if os.path.isfile(p):
                 with open(p, encoding="utf-8", errors="replace") as f:
@@ -235,11 +295,12 @@ def handle(d):
     failed = ev == "PostToolUseFailure"
     resp = d.get("error", "") if failed else d.get("tool_response")
     what = clean(label(tool, inp))
+    output = {}
     if not failed and os.path.exists(MASK_FLAG):   # a failed command's output cannot be replaced
         resp, n = private.mask(resp)
         if n:
             add(kind="kept", how="masked", what=what, count=n, id=use)
-            reply(ev, updatedToolOutput=resp)
+            output["hookSpecificOutput"] = {"hookEventName": ev, "updatedToolOutput": resp}
     text = str(resp) if failed else sent_text(tool, resp)
     hidden = private.listed_path
     out = [{"path": "something on your private list" if hidden(p, cwd) else clean(p), "guess": g}
@@ -254,10 +315,26 @@ def handle(d):
     if tool in COMMAND_TOOLS and isinstance(inp.get("command"), str):
         does = cmdparse.classify(tool, inp["command"])
         does["writes"] = [{"path": clean(p), "outside": p != "a download" and is_outside(p, cwd)} for p in does["writes"]]
-    add(kind="action", verb=verb_of(tool), tool=tool, what=name, ok=not failed, id=use, outside=out, reads=read,
-        does=does)
+    step = dict(kind="action", verb=verb_of(tool), tool=tool, what=name, ok=not failed, id=use, outside=out,
+                reads=read, does=does)
+    add(**step)
     if text:
         sent("tool", what, text, id=use)
+    # Quiet unless something turns to a warning, and then once for each kind.
+    why = alarm(step) or ("a word from your private list reached Claude" if text and private.words(text)[0] else "")
+    if on and why:
+        told = log[:-6] + ".warned"
+        try:
+            with open(told, encoding="utf-8") as f:
+                before = f.read().splitlines()
+        except OSError:
+            before = []
+        if why not in before:
+            with open(told, "a", encoding="utf-8") as f:
+                f.write(why + "\n")
+            output["systemMessage"] = f"Live view warning: {why}. Type /roguestop-live-view:open to see."
+    if output:
+        print(json.dumps(output), flush=True)
     return 0
 
 def clean_cwd(cwd, private, marker):

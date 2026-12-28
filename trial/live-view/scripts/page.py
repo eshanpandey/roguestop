@@ -32,6 +32,12 @@ h1{font-size:1.7rem;margin:0 0 1rem}
 .warn{background:#c6282822;padding:.6rem 1rem;border-radius:.5rem}
 .old{opacity:.4}
 .flag{white-space:nowrap}
+form{display:inline-block;margin:.15rem .4rem .15rem 0}
+button{font:inherit;font-size:.85rem;padding:.2rem .7rem;border-radius:.4rem;border:1px solid #8888;background:#8881;color:inherit;cursor:pointer}
+input[type=text]{font:inherit;font-size:.9rem;padding:.2rem .5rem;width:18rem;max-width:100%;margin-right:.4rem}
+.intro{border:2px solid #1565c0;border-radius:.6rem;padding:0 1rem .6rem;margin:0 0 1rem}
+.list li{display:flex;justify-content:space-between;gap:1rem;overflow-wrap:anywhere}
+.help{font-size:.85rem;opacity:.85;margin:.2rem 0}
 section{border-top:1px solid #8884;padding-top:.2rem}h3{font-size:1.05rem;margin:.8rem 0 .3rem}
 .said{margin:.7rem 0 .2rem;border-left:.2rem solid #8886;padding-left:.7rem}
 section ul{margin:.2rem 0 .2rem .9rem}.unsaid{font-weight:600;color:#a15c00}
@@ -43,18 +49,81 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.8rem;background:#8881
 """
 
 
-def render(model, project=""):
+LIVE = """
+var seen = document.body.getAttribute('data-version');
+var open = JSON.parse(sessionStorage.getItem('open') || '[]');
+open.forEach(function (id) { var d = document.getElementById(id); if (d) d.open = true; });
+document.addEventListener('toggle', function (e) {
+  sessionStorage.setItem('open', JSON.stringify(Array.from(document.querySelectorAll('details[open]')).map(function (d) { return d.id; })));
+}, true);
+setInterval(function () {
+  fetch('/v', {cache: 'no-store'}).then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(function (v) {
+    var box = document.activeElement;
+    if (v !== seen && !(box && box.type === 'text' && box.value)) location.reload();
+  }).catch(function () { document.getElementById('stale').hidden = false; document.getElementById('lights').className = 'old'; });
+}, 3000);
+"""
+
+
+def button(c, action, label, path="", extra=""):
     e = lambda s: html.escape(str(s), quote=True)
-    digest = base64.b64encode(hashlib.sha256(SCRIPT.encode()).digest()).decode()
+    return (f"<form method='post' action='/do'><input type='hidden' name='token' value='{e(c['token'])}'>"
+            f"<input type='hidden' name='action' value='{e(action)}'><input type='hidden' name='path' value='{e(path)}'>"
+            f"{extra}<button>{e(label)}</button></form>")
+
+
+def settings(c):
+    """The private list, the always-fine places and the off switch."""
+    e = lambda s: html.escape(str(s), quote=True)
+    out = []
+    for title, key, add, remove, help_ in (
+            ("Kept private from Claude", "private", "keep", "unkeep", "Claude is refused when it tries to open these."),
+            ("Always fine to read", "fine", "fine", "unfine", "Reading these does not raise a warning.")):
+        out.append(f"<h2>{title}</h2><p class='help'>{help_}</p><ul class='list'>")
+        out += [f"<li><span>{e(p)}</span>{button(c, remove, 'Remove', p)}</li>" for p in c[key]]
+        if key == "private" and c["words"]:
+            out.append(f"<li><span>and {c['words']} word(s) or phrase(s), kept in your list file</span></li>")
+        if not c[key] and not (key == "private" and c["words"]):
+            out.append("<li><span>Nothing yet.</span></li>")
+        box = "<input type='text' name='path' placeholder='Full path of a folder or file' aria-label='folder or file'>"
+        out.append("</ul>" + button(c, add, "Add", extra=box).replace("<input type='hidden' name='path' value=''>", ""))
+    out.append("<h2>Settings</h2>")
+    out.append(button(c, "line_off" if c["line"] else "line_on",
+                      "Remove the line under Claude Code's prompt" if c["line"] else "Show a line under Claude Code's prompt"))
+    out.append(button(c, "off", "Turn everything off"))
+    out.append("<p class='help'>Off means nothing is recorded and your private list is not kept back.</p>")
+    return out
+
+
+def render(model, project="", controls=None, version=""):
+    e = lambda s: html.escape(str(s), quote=True)
+    c = controls
+    script = LIVE if c else SCRIPT
+    digest = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
     out = ["<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'>",
            "<meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; style-src 'unsafe-inline'; "
-           f"script-src 'sha256-{digest}'; base-uri 'none'; form-action 'none'\">",
-           "<meta name='referrer' content='no-referrer'><meta name='viewport' content='width=device-width'>",
+           f"script-src 'sha256-{digest}'; base-uri 'none'; "
+           + ("connect-src 'self'; form-action 'self'\">" if c else "form-action 'none'\">"),
+           f"<meta name='referrer' content='{'same-origin' if c else 'no-referrer'}'>"
+           "<meta name='viewport' content='width=device-width'>",
            f"<title>{e(model['headline'])}</title><style>{STYLE}</style></head>",
-           f"<body data-made='{int(time.time() * 1000)}'>",
+           f"<body data-made='{int(time.time() * 1000)}' data-version='{e(version)}'>",
            "<p class='warn' id='stale' hidden><b>This page has stopped updating.</b> The view program is not running, "
            "so what you see here is old.</p>",
-           f"<h1>{e(model['headline'])}</h1>", f"<p>{e(project)}</p>" if project else ""]
+           ]
+    if c and c["off"]:
+        out.append("<h1>Everything is off</h1><p>Nothing is being recorded, and your private list is not being kept "
+                   "back.</p>" + button(c, "on", "Turn back on") + "</body></html>")
+        return "".join(out)
+    if c and c["intro"]:
+        out.append("<div class='intro'><p>The lights say what Claude did with your files.<br>Green means nothing "
+                   "worrying was seen, not proof that nothing happened.<br>Use the buttons to keep things private.</p>"
+                   + button(c, "seen", "Got it") + "</div>")
+    if c and c["ask_line"]:
+        out.append("<div class='intro'><p>Show a one-line summary under Claude Code's prompt? This changes one "
+                   "setting of Claude Code.</p>" + button(c, "line_on", "Yes, show it")
+                   + button(c, "no_line", "No thanks") + "</div>")
+    out += [f"<h1>{e(model['headline'])}</h1>", f"<p>{e(project)}</p>" if project else ""]
     out += [f"<p class='warn'>{e(p)}</p>" for p in model["problems"]]
     out.append("<div id='lights'>")
     for l in model["lights"]:
@@ -69,6 +138,15 @@ def render(model, project=""):
         out.append(f"<li><time>{e(story.clock(s['t']))}</time>{e(s['text'])}{e(times)}")
         if s.get("unsaid"):
             out.append(f"<div class='unsaid'>{e(s['unsaid'])}</div>")
+        for b in s.get("buttons") or [] if c else []:
+            offered = ""
+            if not b["private"]:
+                offered += button(c, "keep", "Keep this private", b["path"])
+                if not b["fine"]:
+                    offered += button(c, "fine", "This is always fine", b["path"])
+            if offered:
+                named = f"<span class='help'>{e(b['name'])}</span>" if len(s["buttons"]) > 1 else ""
+                out.append(f"<div class='row'>{named}{offered}</div>")
         if s["detail"]:
             key = f"d{int(s['t'] * 1000)}-{e(s.get('id') or count[0])}-{len(s['detail'])}"
             out.append(f"<details id='{key}'><summary>show details</summary><pre>{e(chr(10).join(s['detail']))}</pre></details>")
@@ -96,5 +174,7 @@ def render(model, project=""):
         for s in model["story"][:100]:
             item(s)
         out.append("</ul>")
-    out.append(f"<script>{SCRIPT}</script></body></html>")
+    if c:
+        out += settings(c)
+    out.append(f"<script>{script}</script></body></html>")
     return "".join(out)

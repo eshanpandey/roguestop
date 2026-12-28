@@ -10,6 +10,7 @@ EXPLAIN = ("Before each tool call, first tell the user in one short plain senten
 PAUSE_FLAG = os.path.join(DIR, "paused")
 ONLY = os.path.join(DIR, "only-folders.txt")
 BEFORE = os.path.join(DIR, "statusline-before.json")
+OFF_FLAG = os.path.join(DIR, "off")          # "Turn everything off": nothing is recorded or kept back
 MARKER = "[HIDDEN-BY-" + "LIVE-VIEW]"   # split so that editing this file is not refused
 
 def days():
@@ -24,7 +25,7 @@ def logs():
 def prune():
     """Delete session logs not written to for `days()` days."""
     old = time.time() - days() * 86400
-    for p in logs() + [ERRORS, os.path.join(DIR, "page.html")]:
+    for p in logs() + [ERRORS, os.path.join(DIR, "page.html")] + glob.glob(os.path.join(DIR, "*.warned")):
         try:
             if os.path.getmtime(p) < old:
                 os.remove(p)
@@ -40,7 +41,7 @@ def only_folders():
 
 def recording(cwd):
     """False when paused, or when you have limited recording to other folders."""
-    if os.path.exists(PAUSE_FLAG):
+    if os.path.exists(PAUSE_FLAG) or os.path.exists(OFF_FLAG):
         return False
     norm = lambda p: os.path.normcase(os.path.realpath(p))
     folders = only_folders()

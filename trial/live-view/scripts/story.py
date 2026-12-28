@@ -105,6 +105,17 @@ def saw(found):
     return ", ".join(many(n, names.get(k, k), "email addresses" if k == "email" else None) for k, n in found.items())
 
 
+def files_of(e):
+    """The files one step names, for the page's buttons."""
+    if e.get("kind") != "action" or e.get("decision") == "block":
+        return []
+    found = [e.get("what")] if e.get("tool") in ("Read", "Write", "Edit", "NotebookEdit") else []
+    found += [r["path"] for r in e.get("reads") or []]
+    found += [w["path"] for w in (e.get("does") or {}).get("writes", [])]
+    found += [o["path"] for o in e.get("outside") or []]
+    return [p for p in dict.fromkeys(found) if p and p not in ("a download", "something on your private list")]
+
+
 def build(events, extra=(), problems=(), paused=False, list_state=None, places=None):
     """Everything the views show. `list_state` is None when there is no private list."""
     places = fine_places() if places is None else places
@@ -145,7 +156,7 @@ def build(events, extra=(), problems=(), paused=False, list_state=None, places=N
     for e in list(events) + list(extra):
         kind, t = e["kind"], e.get("t", 0)
         current.clear()
-        current.update(id=e.get("id"), action=kind == "action", source=e.get("source"))
+        current.update(id=e.get("id"), action=kind == "action", source=e.get("source"), files=files_of(e))
         if kind == "sent":
             leaked += e.get("private") or 0
             partial += bool(e.get("partial"))
@@ -364,6 +375,7 @@ def build(events, extra=(), problems=(), paused=False, list_state=None, places=N
         if short and short[-1]["text"] == s["text"]:
             short[-1]["n"] += 1
             short[-1]["detail"] += s["detail"]
+            short[-1]["files"] = list(dict.fromkeys(short[-1].get("files", []) + s.get("files", [])))
         else:
             short.append(s)
     return {"headline": headline, "problems": list(problems), "paused": paused, "lights": lights, "story": short,

@@ -107,6 +107,7 @@ def arrange(items, found):
         if same and same["text"] == item["text"] and not item.get("unsaid"):
             same["n"] += 1
             same["detail"] = same["detail"] + item["detail"]
+            same["files"] = list(dict.fromkeys(same.get("files", []) + item.get("files", [])))
         else:
             step["did"].append(item)
     out = [{"t": turn["t"], "asked": turn["asked"], "after": turn["after"],

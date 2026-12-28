@@ -3,6 +3,7 @@ import json, os, subprocess, sys, time
 from pathlib import Path
 
 import pytest
+import re, urllib.error, urllib.parse, urllib.request
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "live-view" / "scripts"))
 import cmdparse, page, story, why  # noqa: E402
@@ -71,7 +72,8 @@ def test_prompt_with_listed_word_or_mention_is_stopped(box):
 
 def test_output_is_left_alone_unless_masking_is_on(box):
     r = bash(box, "PostToolUse", "type a.txt", "owner: Zebrafinch")
-    assert r.stdout.strip() == b"" and '"private": 1' in box.log()
+    assert "hookSpecificOutput" not in out(r) and '"private": 1' in box.log()
+    assert "private list reached Claude" in out(r)["systemMessage"]
     box.view("--mask", "on")
     r = bash(box, "PostToolUse", "type a.txt", "owner: Zebrafinch")
     assert "Zebrafinch" not in out(r)["hookSpecificOutput"]["updatedToolOutput"]["stdout"]
@@ -431,3 +433,93 @@ def test_explain_is_off_until_you_turn_it_on(box):
     box.view("--explain", "on")
     assert "one short plain sentence" in start()["additionalContext"]
     assert decision(bash(box, "PreToolUse", "python ~/.claude/sharing-view/view.py --explain off")) == "deny"
+
+
+def test_it_is_quiet_until_something_is_a_warning(box):
+    assert "open" in out(box.hook("SessionStart"))["systemMessage"]
+    assert box.hook("SessionStart").stdout.strip() == b""
+    assert bash(box, "PostToolUse", "ls", "a").stdout.strip() == b""
+    assert "deleted" in out(bash(box, "PostToolUse", "rm a.txt", "", use="2"))["systemMessage"]
+    assert bash(box, "PostToolUse", "rm b.txt", "", use="3").stdout.strip() == b""
+
+
+@pytest.fixture
+def web(box):
+    """The page's server, as a child process, signed in the way the browser is."""
+    env = dict(box.env, SHARING_VIEW_NO_BROWSER="1")
+    child = subprocess.Popen([sys.executable, str(SCRIPTS / "serve.py")], env=env, cwd=box.proj,
+                             stdout=subprocess.PIPE, text=True)
+    address = child.stdout.readline().split()[-1]
+    base, code = address.split("/?k=")
+
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *a):
+            return None
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect)
+
+    def ask(path, data=None, **headers):
+        request = urllib.request.Request(base + path, data=urllib.parse.urlencode(data).encode() if data else None,
+                                         headers=headers)
+        try:
+            with opener.open(request, timeout=20) as r:
+                return r.status, r.read().decode("utf-8"), r.headers
+        except urllib.error.HTTPError as e:
+            return e.code, e.read().decode("utf-8"), e.headers
+
+    status, _, headers = ask(f"/?k={code}")
+    assert status == 303
+    cookie = headers["Set-Cookie"].split(";")[0]
+    token = re.search(r"name='token' value='([^']+)'", ask("/", Cookie=cookie)[1]).group(1)
+
+    def post(action, path="", **change):
+        sent = dict({"Cookie": cookie, "Origin": base}, **change)
+        return ask("/do", {"token": change.get("token", token), "action": action, "path": path},
+                   **{k: v for k, v in sent.items() if v and k != "token"})[0]
+
+    yield type("Web", (), dict(base=base, code=code, cookie=cookie, ask=staticmethod(ask), post=staticmethod(post),
+                               port=base.rsplit(":", 1)[1]))
+    child.kill()
+    child.wait()
+
+
+def test_the_page_refuses_everyone_but_its_own_browser(box, web):
+    listed = box.home / ".roguestop" / "private.txt"
+    before = listed.read_text(encoding="utf-8")
+    assert web.ask("/")[0] == 403 and web.ask(f"/?k={web.code}")[0] == 403        # the code works once
+    assert web.ask("/", Cookie=web.cookie, Host="evil.test")[0] == 403
+    line = before.splitlines()[0]
+    for change in ({"Cookie": ""}, {"Origin": "http://evil.test"}, {"Origin": ""}, {"Origin": "null"}, {"token": "no"},
+                   {"Cookie": "lv1=guess"}):
+        assert web.post("unkeep", line, **change) == 403, change
+    assert listed.read_text(encoding="utf-8") == before
+    assert web.ask("/", Cookie=web.cookie)[0] == 200
+
+
+def test_the_buttons_change_the_lists(box, web):
+    listed = box.home / ".roguestop" / "private.txt"
+    note = str(box.home / "note.txt")
+    assert web.post("keep", note) == 303 and note in listed.read_text(encoding="utf-8").splitlines()
+    assert decision(box.hook("PreToolUse", tool_name="Read", tool_input={"file_path": note}, tool_use_id="k")) == "deny"
+    web.post("unkeep", note)
+    assert note not in listed.read_text(encoding="utf-8")
+    web.post("fine", note)
+    assert note in (box.home / ".roguestop" / "always-fine.txt").read_text(encoding="utf-8")
+    web.post("keep", "relative\nZ")
+    assert "relative" not in listed.read_text(encoding="utf-8")
+    web.post("off")
+    assert box.hook("PreToolUse", tool_name="Read", tool_input={"file_path": str(box.notes / "pay.txt")},
+                    tool_use_id="o").stdout.strip() == b""
+    assert "Everything is off" in web.ask("/", Cookie=web.cookie)[1]
+    web.post("on")
+    assert decision(box.hook("PreToolUse", tool_name="Read", tool_input={"file_path": str(box.notes / "pay.txt")},
+                             tool_use_id="p")) == "deny"
+
+
+def test_the_agent_cannot_use_the_page(box, web):
+    for command in (f"curl http://127.0.0.1:{web.port}/do -d action=unkeep", f"curl localhost:{web.port}",
+                    "python ~/.claude/plugins/x/scripts/serve.py", "python -c 'import serve'",
+                    "claude -p /roguestop-live-view:open", "python ~/.claude/sharing-view/view.py --page"):
+        assert decision(bash(box, "PreToolUse", command)) == "deny", command
+    r = box.hook("PreToolUse", tool_name="WebFetch", tool_input={"url": web.base}, tool_use_id="w")
+    assert decision(r) == "deny"
+    assert decision(bash(box, "PreToolUse", "curl http://127.0.0.1:3000/")) is None

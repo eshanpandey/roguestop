@@ -16,7 +16,7 @@
 
 Pausing and limiting stop the log only. Your private list is still checked.
 """
-import json, os, re, shutil, subprocess, sys, textwrap, time, webbrowser
+import json, os, re, shutil, subprocess, sys, textwrap, time
 from datetime import datetime
 
 import common, private
@@ -386,6 +386,8 @@ def status_line(raw):
         d = json.loads(raw or "{}")
     except ValueError:
         d = {}
+    if os.path.exists(common.OFF_FLAG):
+        return
     before = common.statusline_before()
     if before:
         try:
@@ -490,15 +492,11 @@ def main(argv):
         return print("\n".join(["Fine to read without a warning:", "  Claude's own notes and setup"]
                                + ["  " + p for p in story.fine_places()] + [f"Edit the list: {story.fine_file()}"]))
     if "--page" in argv:
-        target = write_page()
-        print(f"Your page: {target}\nKeep this running so the page stays up to date. Ctrl+C to stop.")
         if "--once" in argv:
-            return
-        webbrowser.open(__import__("pathlib").Path(target).as_uri())
-        while True:
-            private._cache = None
-            write_page()
-            time.sleep(3)
+            return print(f"Your page: {write_page()}")
+        import serve
+        print("Opening your live view. Keep this running; Ctrl+C to stop.")
+        return serve.main()
     if "--delete" in argv:
         for p in common.logs() + [common.ERRORS, os.path.join(common.DIR, "page.html")]:
             if os.path.exists(p):

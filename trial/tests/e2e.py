@@ -1,6 +1,6 @@
 """Installs the plugin into an empty home and drives the real Claude Code CLI against a scripted model.
 No account or API key. Made-up data. Run: python trial/tests/e2e.py (needs `claude` on PATH)."""
-import json, os, re, shutil, socket, subprocess, sys, tempfile, time
+import json, os, re, shutil, signal, socket, subprocess, sys, tempfile, time, urllib.error, urllib.request
 from pathlib import Path
 
 TRIAL = Path(__file__).resolve().parents[1]
@@ -142,6 +142,28 @@ def main():
     view("bash", "--explain", "off")
     sent, text = session("MAIN-MARK go", [])
     check("explain setting is off again", "one short plain sentence" not in sent, text[-800:])
+
+    # The slash command: handled by the plugin itself (no model call), and the page server outlives the hook.
+    sent, text = session("/roguestop-live-view:open", [], SHARING_VIEW_NO_BROWSER="1")
+    check("open command makes no model call", sent == "", sent[:500])
+    check("open command says what happened", "Opening your live view" in text, text[-800:])
+    server, status = log_dir / "server.json", None
+    for _ in range(40):
+        try:
+            found = json.loads(server.read_text(encoding="utf-8"))
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+            opener.open("http://127.0.0.1:%d/" % found["port"], timeout=5)
+        except urllib.error.HTTPError as e:
+            status = e.code
+            break
+        except (OSError, ValueError, KeyError):
+            time.sleep(0.5)
+    check("page server is running after the session ended, and refuses strangers", status == 403, status)
+    if server.exists():
+        try:
+            os.kill(json.loads(server.read_text(encoding="utf-8"))["pid"], signal.SIGTERM)
+        except OSError:
+            pass
 
     sent, text = session("MAIN-MARK tell me about Zebrafinch", [])
     check("prompt with a listed word is not sent", "tell me about" not in sent, text[-800:])
