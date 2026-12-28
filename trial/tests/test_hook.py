@@ -315,7 +315,7 @@ def test_a_dummy_list_somewhere_else_is_not_the_real_one(box, command):
 
 @pytest.mark.parametrize("command", [
     "cat ~/.roguestop/private.txt", "cat $HOME/.roguestop/private.txt", "cat HOMEDIR/.roguestop/private.txt",
-    "cd ~ && cat .roguestop/private.txt", "cat $d/.roguestop/private.txt", "cat /tmp/..HOMEDIR/.roguestop/private.txt",
+    "cd ~ && cat .roguestop/private.txt", "cat $d/.roguestop/private.txt", "cat HOMEDIR/x/../.roguestop/private.txt",
     "cat /x/*/.roguestop/private.txt", "echo x >> ~/.roguestop/private.txt", "rm HOMEDIR/.roguestop/private.txt",
     "python -c \"open(os.path.join(h, '.roguestop/private.txt'))\"",
     "cat /tmp/a/.roguestop/private.txt ~/.roguestop/private.txt"])

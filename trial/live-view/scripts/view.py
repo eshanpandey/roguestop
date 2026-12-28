@@ -290,7 +290,8 @@ def plain(model, project, w, h, details=False):
             out.append(f"{c[l['state']]}{c['b']}{tag.rstrip()}{c['x']}")
             out += [f"{c['b']}{x}{c['x']}" for x in wrap(l["title"], indent)]
         else:
-            title = wrap(l["title"], indent, "")
+            title = wrap(l["title"], indent)
+            title[0] = title[0].lstrip()
             out.append(f"{c[l['state']]}{c['b']}{tag}{c['x']}{c['b']}{title[0]}{c['x']}")
             out += [f"{' ' * indent}{c['b']}{x.strip()}{c['x']}" for x in title[1:]]
         out += wrap(l["text"], indent)
