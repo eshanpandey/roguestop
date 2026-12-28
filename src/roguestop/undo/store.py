@@ -30,6 +30,7 @@ from .targets import GitJob, Plan
 MAX_SECONDS = 1.0                    # spent copying, per call
 MAX_BYTES = 100 * 1024 * 1024        # per snapshot
 MAX_FILE = 50 * 1024 * 1024          # one larger file is left out
+RESTORING = "restoring"              # marks a snapshot that a person is putting back
 MAX_FILES = 3000                     # files, folders and links per snapshot
 KEEP_SECONDS = 7 * 86400
 KEEP_BYTES = 500 * 1024 * 1024       # all snapshots together
@@ -322,6 +323,13 @@ def snapshots() -> list[dict[str, Any]]:
     return sorted(out, key=lambda s: s["at"])
 
 
+def _being_restored(identity: str, now: float) -> bool:
+    try:
+        return now - (folder() / identity / RESTORING).stat().st_mtime < 86400     # older: left by a killed restore
+    except OSError:
+        return False
+
+
 def prune(keep: str = "") -> None:
     """Delete snapshots past their age, then the oldest until the rest fit. `keep` stays."""
     rows = snapshots()
@@ -333,7 +341,8 @@ def prune(keep: str = "") -> None:
         except OSError:
             pass
     for s in rows:
-        if s["id"] == keep or (now - s["at"] <= KEEP_SECONDS and total <= KEEP_BYTES and count <= KEEP_COUNT):
+        if s["id"] == keep or (now - s["at"] <= KEEP_SECONDS and total <= KEEP_BYTES and count <= KEEP_COUNT) \
+                or _being_restored(s["id"], now):
             continue
         shutil.rmtree(folder() / s["id"], ignore_errors=True)
         total, count = total - s["size"], count - 1

@@ -193,6 +193,14 @@ def _overwriting(sh: "Shell", name: str, args: list[str], env: "Env") -> None:
                     extract = extract or c == "x"
         if not extract:
             return
+    elif name.startswith("python") or name == "py":
+        # `python -m zipfile -e a.zip folder`, and the same with tarfile.
+        at = words.index("-m") if "-m" in words else -1
+        rest = args[at + 1:] if at >= 0 else []
+        if len(rest) < 3 or words[at + 1] not in ("zipfile", "tarfile") or words[at + 2] not in ("-e", "--extract"):
+            return
+        zipped, archive = words[at + 1] == "zipfile", rest[2]
+        into = rest[3] if len(rest) > 3 else None
     else:
         return
     spelled = None if archive in (None, "-") else sh.paths.posix(archive)

@@ -14,7 +14,7 @@ from typing import Any
 from ..audit import AuditLog
 from ..models import ToolCall
 from ..report import describe_args
-from .store import MAX_BYTES, folder, long_path, prune, snapshots, take
+from .store import MAX_BYTES, RESTORING, folder, long_path, prune, snapshots, take
 from .targets import Plan
 
 _SHOWN = 30
@@ -137,6 +137,33 @@ def _ask(question: str, word: str) -> bool:
 
 
 def _restore(identity: str) -> int:
+    """Put one snapshot back, keeping it from being pruned until that is done.
+
+    Saving the current versions prunes old snapshots, and so does any hook that runs while the person
+    reads the question: the one being restored is marked, and its data is held open.
+    """
+    mark = folder() / identity / RESTORING
+    if not _load(identity):
+        print(f"No saved copy has the id {_text(identity)}.")
+        return 1
+    try:
+        mark.touch()
+    except OSError:
+        pass
+    try:
+        with open(folder() / identity / "files.bin", "rb") as data:
+            return _restore_from(identity, data)
+    except FileNotFoundError:
+        print(f"No saved copy has the id {_text(identity)}.")
+        return 1
+    finally:
+        try:
+            mark.unlink()
+        except OSError:
+            pass
+
+
+def _restore_from(identity: str, data: Any) -> int:
     loaded = _load(identity)
     if not loaded:
         print(f"No saved copy has the id {_text(identity)}.")
@@ -190,13 +217,12 @@ def _restore(identity: str) -> int:
         return 1
 
     done, failed = 0, []
-    with open(folder() / identity / "files.bin", "rb") as data:
-        for e, replace in sorted(todo, key=lambda t: (t[0]["t"] != "d", t[0]["p"])):
-            try:
-                _put(e, data, replace)
-                done += e["t"] != "d"
-            except OSError as exc:
-                failed.append(f"{_text(e['p'])}: {exc.strerror or exc}")
+    for e, replace in sorted(todo, key=lambda t: (t[0]["t"] != "d", t[0]["p"])):
+        try:
+            _put(e, data, replace)
+            done += e["t"] != "d"
+        except OSError as exc:
+            failed.append(f"{_text(e['p'])}: {exc.strerror or exc}")
     for e, _ in todo:      # folder permissions last, or a read-only folder would refuse its own files
         if e["t"] == "d":
             try:

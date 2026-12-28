@@ -371,6 +371,8 @@ class Python:
             judge_move(self.sh, self.env, [_text(args[0][0])], _text(args[1][0]))
         elif name in _COPY and len(args) > 1:
             self.sh.write(_text(args[1][0]), self.env)
+            if name == "shutil.copytree":
+                self.sh.note("copy", self.env, [self.sh.paths.posix(_text(args[0][0]))], self.sh.paths.posix(_text(args[1][0])))
         elif name in ("open", "io.open"):
             mode = (args[1] if len(args) > 1 else kwargs.get("mode") or ["r"])[0]
             path = _text(first[0])

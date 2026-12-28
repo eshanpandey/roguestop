@@ -63,7 +63,7 @@ It reads the whole command line and works out what would really run, so wrapping
 
 ## Undo, and leaving it unattended
 
-Before a command that is allowed or asked about deletes, overwrites or resets files, RogueStop copies them. `roguestop undo` lists the copies and puts one back. It has [size and time limits](https://github.com/eshanpandey/roguestop/blob/main/docs/CONFIGURATION.md#undo), so it is not a backup.
+Before a command that is allowed or asked about deletes, overwrites or resets files, RogueStop copies them. `roguestop undo` lists the copies and puts one back. Nothing is saved before `make`, `pytest`, `npm run` or your own scripts, and it has [size and time limits](https://github.com/eshanpandey/roguestop/blob/main/docs/CONFIGURATION.md#undo), so it is not a backup.
 
 A question stops an agent until someone answers. With `ROGUESTOP_UNATTENDED=1`, RogueStop [refuses those calls instead](https://github.com/eshanpandey/roguestop/blob/main/docs/CONFIGURATION.md#leaving-an-agent-running-unattended) and the agent carries on another way.
 

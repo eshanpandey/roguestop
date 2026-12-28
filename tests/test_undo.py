@@ -550,3 +550,54 @@ def test_a_huge_or_broken_archive_does_not_hold_up_the_check(tmp_path):
         started = time.monotonic()
         judge(command, tmp_path)
         assert time.monotonic() - started < 5
+
+
+@pytest.mark.parametrize("command", [
+    "cp -r new/. old/", "cp -a new/. old", "cp -rT new old", "rsync -a new/ old/", "rsync -a new/ old",
+    "python3 -c \"import shutil; shutil.copytree('new', 'old', dirs_exist_ok=True)\"",
+    "python3 -m zipfile -e new.zip old", "python -m tarfile -e new.tar old",
+])
+def test_undo_copies_what_a_folder_copied_over_another_replaces(tmp_path, command):
+    import tarfile
+    import zipfile
+
+    for folder, text in (("new", "new"), ("old", "mine")):
+        (tmp_path / folder / "sub").mkdir(parents=True)
+        for name in ("a.txt", "sub/b.txt"):
+            (tmp_path / folder / name).write_text(text)
+    (tmp_path / "old" / "only-here.txt").write_text("kept")
+    with zipfile.ZipFile(tmp_path / "new.zip", "w") as z, tarfile.open(tmp_path / "new.tar", "w") as t:
+        for name in ("a.txt", "sub/b.txt"):
+            z.write(tmp_path / "new" / name, name)
+            t.add(tmp_path / "new" / name, name)
+    verdict = judge(command, tmp_path)
+    assert verdict.undo and verdict.undo["files"] == 2, (command, str(verdict.decision), verdict.undo)
+
+
+@pytest.mark.parametrize("changed_at_the_prompt", [False, True])
+def test_restoring_the_oldest_of_a_full_store_does_not_prune_it(tmp_path, person, monkeypatch, changed_at_the_prompt):
+    monkeypatch.setattr(store, "KEEP_COUNT", 3)
+    ids = []
+    for i in range(3):
+        for name in (f"gone{i}.txt", f"changed{i}.txt"):
+            (tmp_path / name).write_text(f"saved {i}")
+        ids.append(judge(f"rm gone{i}.txt changed{i}.txt", tmp_path).undo["id"])
+        manifest = store.folder() / ids[-1] / "manifest.json"
+        os.utime(manifest, (time.time() - 100 + i, time.time() - 100 + i))
+    (tmp_path / "gone0.txt").unlink()
+    (tmp_path / "changed0.txt").write_text("newer")
+    if changed_at_the_prompt:       # another session's hook prunes while the person reads the question
+        asked = restore._ask
+
+        def prune_first(question, word):
+            monkeypatch.setattr(store, "KEEP_SECONDS", 0)
+            store.prune()
+            monkeypatch.setattr(store, "KEEP_SECONDS", 7 * 86400)
+            return asked(question, word)
+
+        monkeypatch.setattr(restore, "_ask", prune_first)
+    person.extend(["yes", "overwrite"])
+    assert restore.run(ids[0]) == 0
+    assert (tmp_path / "gone0.txt").read_text() == "saved 0"
+    assert (tmp_path / "changed0.txt").read_text() == "saved 0"
+    assert not (store.folder() / ids[0] / store.RESTORING).exists()

@@ -667,6 +667,8 @@ def rsync(sh: "Shell", name: str, args: list[str], env: Env, stdin: str) -> str:
                 break
     sh.paths.fills_cache(sh.where(dest, env))
     sh.write(dest, env)
+    if "--ignore-existing" not in opts and len(ops) > 1:
+        sh.note("copy", env, [sh.paths.posix(o) for o in ops[:-1]], sh.paths.posix(dest))
     return ""
 
 

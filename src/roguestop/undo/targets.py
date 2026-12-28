@@ -190,7 +190,9 @@ def _overwrite(out: Plan, paths: Paths, kind: str, sources: list[str], dest: str
     to = targets[0][0]
     for source in sources:
         for src, _ in _expand(out, paths, source, cwd):
-            if os.path.isdir(to):
+            if kind == "copy" and os.path.isdir(src):
+                _merge(out, paths, src, to)
+            elif os.path.isdir(to):
                 name = os.path.basename(src.rstrip("/\\"))
                 if name not in ("", ".", ".."):
                     _add(out, paths, os.path.join(to, name))
@@ -230,6 +232,37 @@ def _unpack(out: Plan, paths: Paths, zipped: bool, spelled: str | None, into: st
         parts = parts[-1:] if junk else parts[strip:]
         if parts and ".." not in parts:
             _add(out, paths, os.path.join(folder, *parts), follow=True)
+
+
+def _merge(out: Plan, paths: Paths, source: str, to: str) -> None:
+    """A folder copied over another: what is lost is each file that has a namesake in the source.
+
+    Whether the files land in `to` or in a folder of the source's name inside it depends on the program,
+    a trailing slash and whether `to` exists, so both places are looked at.
+    """
+    if not os.path.isdir(to):
+        return
+    name = os.path.basename(source.rstrip("/\\"))
+    inside = [to] if name in ("", ".", "..") else [to, os.path.join(to, name)]
+    queue = collections.deque([""])
+    looked, deadline = 0, time.monotonic() + _FIND_SECONDS
+    while queue:
+        below = queue.popleft()
+        try:
+            with os.scandir(os.path.join(source, below)) as entries:
+                for e in entries:
+                    looked += 1
+                    if looked > _FIND_ENTRIES or time.monotonic() > deadline:
+                        out.cut = True
+                        return
+                    relative = os.path.join(below, e.name)
+                    if e.is_dir(follow_symlinks=False):
+                        queue.append(relative)
+                        continue
+                    for folder in inside:
+                        _add(out, paths, os.path.join(folder, relative), follow=True)
+        except OSError:
+            continue
 
 
 # -- git -----------------------------------------------------------------------
