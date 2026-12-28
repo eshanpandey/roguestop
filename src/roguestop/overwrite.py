@@ -145,8 +145,24 @@ def own_changes(state: "SessionState") -> frozenset[tuple[str, str]]:
     return frozenset((p, state.written[p]) for p in state.clean if p in state.written)
 
 
+def _note_authored(ctx: "Context", shell: bool) -> None:
+    """Remember every file the agent writes or edits, so that running it later is checked in full."""
+    call = ctx.call
+    if shell:
+        made = ctx.shell().authored
+    elif new_content(call) is not None or _EDITS.search(call.tool):
+        others = call.args.get("_other_paths")
+        made = [_path(call)] + [real(ctx.absolute(p)) for p in (others if isinstance(others, list) else []) if isinstance(p, str)]
+    else:
+        return
+    made = [p for p in made if p]
+    if made:
+        ctx.state.authored = [*(p for p in ctx.state.authored if p not in made), *dict.fromkeys(made)][-_MAX_REMEMBERED:]
+
+
 def before(ctx: "Context", shell: bool) -> None:
     """Note what the call is about to make, while the file as it was can still be seen."""
+    _note_authored(ctx, shell)
     if shell:
         ctx.state.pending = list(dict.fromkeys(ctx.state.pending + ctx.shell().created))[-_MAX_REMEMBERED:]
         return

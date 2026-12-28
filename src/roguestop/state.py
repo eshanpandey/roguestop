@@ -52,6 +52,9 @@ class SessionState:
     # Files that git could give back when the agent first changed them: restoring one loses only its own work
     clean: list[str] = field(default_factory=list)
 
+    # Files the agent wrote or edited, by any route: code in them is checked as strictly as a typed command
+    authored: list[str] = field(default_factory=list)
+
     @staticmethod
     def signature(call: ToolCall) -> str:
         raw = call.tool + "\0" + json.dumps(call.args, sort_keys=True, default=str)
@@ -143,7 +146,7 @@ def _restore(raw: object) -> SessionState:
     state.data_instructions = [i for i in state.data_instructions if isinstance(i, dict)
                                and all(isinstance(i.get(k), kind) for k, kind in
                                        (("strength", str), ("source", str), ("entities", list), ("tokens", list)))]
-    for name in ("last_calls", "user_entities", "user_tokens", "user_identifiers", "clean_entities", "downloads", "pending", "clean"):
+    for name in ("last_calls", "user_entities", "user_tokens", "user_identifiers", "clean_entities", "downloads", "pending", "clean", "authored"):
         setattr(state, name, [v for v in getattr(state, name) if isinstance(v, str)])
     state.written = {k: v for k, v in state.written.items() if isinstance(v, str)}
     return state
