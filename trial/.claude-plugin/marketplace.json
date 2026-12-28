@@ -1,0 +1,5 @@
+{
+  "name": "roguestop-trial",
+  "owner": {"name": "eshanpandey"},
+  "plugins": [{"name": "roguestop-live-view", "source": "./live-view", "description": "Trial: see what your agent read, changed, ran and sent."}]
+}
