@@ -11,6 +11,7 @@ PAUSE_FLAG = os.path.join(DIR, "paused")
 ONLY = os.path.join(DIR, "only-folders.txt")
 BEFORE = os.path.join(DIR, "statusline-before.json")
 OFF_FLAG = os.path.join(DIR, "off")          # "Turn everything off": nothing is recorded or kept back
+OFF_TIMES = os.path.join(DIR, "off-times.json")
 MARKER = "[HIDDEN-BY-" + "LIVE-VIEW]"   # split so that editing this file is not refused
 
 def days():
@@ -31,6 +32,17 @@ def prune():
                 os.remove(p)
         except OSError:
             pass
+
+def off_times():
+    """[[from, to]] that everything was off; `to` is None while it still is."""
+    try:
+        with open(OFF_TIMES, encoding="utf-8") as f:
+            return [[float(a), None if b is None else float(b)] for a, b in json.load(f)]
+    except (OSError, ValueError, TypeError):
+        return []
+
+def was_off(t):
+    return any(a - 1 <= t and (b is None or t <= b + 1) for a, b in off_times())
 
 def only_folders():
     try:

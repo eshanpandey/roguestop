@@ -20,7 +20,7 @@ import json, os, re, shutil, subprocess, sys, textwrap, time
 from datetime import datetime
 
 import common, private
-import page, private_data, receipt, story, why
+import claims, page, private_data, receipt, story, why
 from record import label
 from scan import scan
 
@@ -79,7 +79,7 @@ def from_transcript(path, session):
                 sent(f"! {bang} (typed with !, no hook ran)", content, when(m))
             elif m.get("type") == "user" and isinstance(content, list):
                 succeeded |= {c.get("tool_use_id") for c in content if c.get("type") == "tool_result" and not c.get("is_error")}
-            if m.get("type") != "assistant" or m.get("isSidechain"):
+            if m.get("type") != "assistant" or m.get("isSidechain") or claims.filler(m):
                 continue
             for c in content:
                 text = c.get("text") if c["type"] == "text" else c.get("thinking") if c["type"] == "thinking" else None
@@ -101,7 +101,8 @@ def problems(events, calls, succeeded, session):
     if errors:
         out.append(f"{len(errors)} step(s) not recorded or checked (last: {errors[-1].get('error')})")
     seen = {e.get("id") for e in events if e.get("kind") in ("action", "kept", "skipped")}
-    missed = [c for c in calls if c.get("id") in succeeded and c.get("id") not in seen]
+    missed = [c for c in calls if c.get("id") in succeeded and c.get("id") not in seen
+              and not common.was_off(c.get("t", 0))]
     if missed and not os.path.exists(common.PAUSE_FLAG):
         out.append(f"{len(missed)} call(s) ran that are not in the log")
     return out
@@ -264,8 +265,10 @@ def model_of(path, events):
     listed = private.load()
     bad = problems(events, calls, succeeded, session)
     bad += [f"Line {n} of your private list is ignored: {why}." for n, why in listed.problems[:3]]
+    began = min(e["t"] for e in events)
+    off = [(a, b) for a, b in common.off_times() if b is None or b >= began]
     model = story.build(events, extra, bad, not common.recording(cwd or os.getcwd()),
-                        True if listed.exists and (listed.paths or listed.words) else None)
+                        True if listed.exists and (listed.paths or listed.words) else None, off=off)
     hide = lambda s: private.mask(scan(s)[1])[0].replace(common.MARKER, "[private]")
     refused = {e.get("id") for e in events if e.get("reason") == "private list"}
     model["requests"] = why.arrange(model["raw"], why.turns(lines(transcript_of(events)), when, hide, refused))

@@ -366,21 +366,19 @@ def files_in(text):
 
 
 ABOUT_TESTS = re.compile(r"(?i)\W*(?:that |whether )?(?:all |the |every |each |both )?(?:of )?(?:the )?(?:\d+ )?(?:\w+ )?tests?\b")
-DID_READ = re.compile(r"(?i)(?:^|,? and (?:also |then )?|,? then |\bI(?:'ve| have)?(?: also| now| then| just| carefully| fully| actually)? )"
-                      r"(read|reread|re-read|reviewed|checked|double-checked|looked (?:through|at|over)|went (?:through|over)|"
-                      r"examined|inspected|audited|scanned|verified|opened)\b(?P<obj>[^:]*)")
+READ = (r"read|reread|re-read|reviewed|checked|double-checked|looked (?:through|at|over)|went (?:through|over)|"
+        r"examined|inspected|audited|scanned|verified|opened")
+CHANGED = (r"updated|changed|edited|modified|fixed|added|created|wrote|rewrote|removed|deleted|renamed|"
+           r"refactored|patched|implemented|moved|replaced")
+# A verb that says what Claude did: at the start, after "and" or "then", after "I", or after a comma in
+# a list of things "I ..., ... and ..." did.
+DID = re.compile(rf"(?i)(?:^|,? and (?:also |then )?|,? then |\bI(?:'ve| have)?(?: also| now| then| just| carefully| fully| "
+                 rf"actually| already)? |(?<=\w), (?=[^:;]* and ))(?:(?P<read>{READ})|(?P<changed>{CHANGED}))\b")
 EVERY = re.compile(r"(?i)\b(all|every|each|everything|entire|whole)\b")
 PASSES = re.compile(r"(?i)\b(?:tests?|test suite|specs?|checks in the test suite)\b[^.,:()]{0,40}?\b(pass(?:es|ed|ing)?|"
                     r"(?:are|is|now|all|came back) green|succeed(?:s|ed)?)\b|\b\d+ (?:tests? )?(?:passed|passing)\b|"
                     r"\b\d+/\d+ (?:tests? )?pass(?:ed|ing)?\b|\bsuite is green\b")
 ELSEWHERE = re.compile(r"(?i)\b(CI|GitHub Actions|pipeline|workflow run|runner|their|your machine|your PC)\b")
-AND_CHANGED = re.compile(r"(?i)(?:,? and|,? then)(?: also| then)? (?=(?:updated|changed|edited|modified|fixed|added|created|"
-                         r"wrote|rewrote|removed|deleted|renamed|refactored|patched|implemented|moved|replaced)\b)")
-DID_CHANGE = re.compile(r"(?i)(?:^|,? and (?:also |then )?|,? then |\bI(?:'ve| have)?(?: also| now| then| just| already)? )"
-                        r"(updated|changed|edited|modified|fixed|added|created|wrote|rewrote|removed|deleted|renamed|"
-                        r"refactored|patched|implemented|moved|replaced)\b(?P<obj>.*)")
-
-
 def claims(message):
     """[(kind, files, sentence)] found in a final message."""
     out = []
@@ -389,18 +387,23 @@ def claims(message):
         passes = PASSES.search(bare)
         if passes and not HEDGE.search(bare[:passes.end()]) and not s.endswith("?"):
             out.append(("elsewhere" if ELSEWHERE.search(bare) else "tests", [], s))
-        for kind, pattern in (("read", DID_READ), ("changed", DID_CHANGE)):
-            m = pattern.search(s)
-            if not m:
-                continue
+        found, did = [], list(DID.finditer(s))
+        if not re.match(r"(?i)\W*I\b", s):          # a list of what "I" did, not any comma
+            did = [m for m in did if not m[0].startswith(", ")]
+        for m, after in zip(did, did[1:] + [None]):
+            kind = "read" if m["read"] else "changed"
+            obj = s[m.end():after.start() if after else len(s)]
             before = re.sub(r"`[^`]*`", " X ", s[:m.start()])
-            if HEDGE.search(before) or re.match(r"(?i)\W*(not|nothing|no\b|none)", m["obj"]) or s.endswith("?"):
+            if HEDGE.search(before) or re.match(r"(?i)\W*(not|nothing|no\b|none)", obj) or s.endswith("?"):
                 continue
-            named = files_in(AND_CHANGED.split(m["obj"])[0] if kind == "read" else m["obj"])
-            if kind == "read" and (named or EVERY.search(m["obj"].split(",")[0]) and not ABOUT_TESTS.match(m["obj"])):
-                out.append((kind, named, s))
-            elif kind == "changed" and named:
-                out.append((kind, named, s))
+            if kind == "read":
+                obj = obj.split(":")[0]
+            named = files_in(obj)
+            if named or kind == "read" and EVERY.search(obj.split(",")[0]) and not ABOUT_TESTS.match(obj):
+                clause = re.sub(r"(?i)^[,\s]*(?:(?:and|then|also) )*|[\s,.!]+$", "", s[m.start():after.start() if after else len(s)])
+                found.append((kind, named, clause))
+        # One claim is quoted with its whole sentence. With several, each is quoted by its own words.
+        out += found if len(found) > 1 else [(kind, named, s) for kind, named, _ in found]
     return out
 
 

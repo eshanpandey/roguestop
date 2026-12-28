@@ -35,6 +35,7 @@ h1{font-size:1.7rem;margin:0 0 1rem}
 form{display:inline-block;margin:.15rem .4rem .15rem 0}
 button{font:inherit;font-size:.85rem;padding:.2rem .7rem;border-radius:.4rem;border:1px solid #8888;background:#8881;color:inherit;cursor:pointer}
 input[type=text]{font:inherit;font-size:.9rem;padding:.2rem .5rem;width:18rem;max-width:100%;margin-right:.4rem}
+.danger{border-color:#c62828!important}
 .intro{border:2px solid #1565c0;border-radius:.6rem;padding:0 1rem .6rem;margin:0 0 1rem}
 .list li{display:flex;justify-content:space-between;gap:1rem;overflow-wrap:anywhere}
 .help{font-size:.85rem;opacity:.85;margin:.2rem 0}
@@ -49,6 +50,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.8rem;background:#8881
 """
 
 
+NO_LIST = "A private list keeps things away from Claude. To make one, use the box under \u201cKept private from Claude\u201d below."
 LIVE = """
 var seen = document.body.getAttribute('data-version');
 var open = JSON.parse(sessionStorage.getItem('open') || '[]');
@@ -85,12 +87,13 @@ def settings(c):
             out.append(f"<li><span>and {c['words']} word(s) or phrase(s), kept in your list file</span></li>")
         if not c[key] and not (key == "private" and c["words"]):
             out.append("<li><span>Nothing yet.</span></li>")
-        box = "<input type='text' name='path' placeholder='Full path of a folder or file' aria-label='folder or file'>"
+        hint = "A file name, a word, or a full path" if key == "private" else "Full path of a folder or file"
+        box = f"<input type='text' name='path' placeholder='{hint}' aria-label='{hint}'>"
         out.append("</ul>" + button(c, add, "Add", extra=box).replace("<input type='hidden' name='path' value=''>", ""))
     out.append("<h2>Settings</h2>")
     out.append(button(c, "line_off" if c["line"] else "line_on",
                       "Remove the line under Claude Code's prompt" if c["line"] else "Show a line under Claude Code's prompt"))
-    out.append(button(c, "off", "Turn everything off"))
+    out.append(button(c, "ask_off", "Turn everything off"))
     out.append("<p class='help'>Off means nothing is recorded and your private list is not kept back.</p>")
     return out
 
@@ -115,6 +118,12 @@ def render(model, project="", controls=None, version=""):
         out.append("<h1>Everything is off</h1><p>Nothing is being recorded, and your private list is not being kept "
                    "back.</p>" + button(c, "on", "Turn back on") + "</body></html>")
         return "".join(out)
+    if c and c.get("notice"):
+        out.append(f"<div class='intro' role='status'><p>{e(c['notice'])}</p></div>")
+    if c and c.get("confirm_off"):
+        out.append("<div class='intro danger'><p><b>Turn everything off?</b><br>Files on your private list will be open "
+                   "to Claude, and nothing will be recorded until you turn it back on.</p>"
+                   + button(c, "off", "Yes, turn it off") + button(c, "keep_on", "No, keep it on") + "</div>")
     if c and c["intro"]:
         out.append("<div class='intro'><p>The lights say what Claude did with your files.<br>Green means nothing "
                    "worrying was seen, not proof that nothing happened.<br>Use the buttons to keep things private.</p>"
@@ -128,7 +137,7 @@ def render(model, project="", controls=None, version=""):
     out.append("<div id='lights'>")
     for l in model["lights"]:
         out.append(f"<div class='light {l['state']}'><span class='badge'>{e(story.MARK[l['state']])} "
-                   f"{e(story.WORD[l['state']])}</span><span><b>{e(l['title'])}</b>{e(l['text']).replace('--list', '<span class="flag">--list</span>')}</span></div>")
+                   f"{e(story.WORD[l['state']])}</span><span><b>{e(l['title'])}</b>{e(NO_LIST if c and l['key'] == 'list' and l['state'] == story.OFF else l['text']).replace('--list', '<span class="flag">--list</span>')}</span></div>")
     out.append("</div>")
     count = [0]
 

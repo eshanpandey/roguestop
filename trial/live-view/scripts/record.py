@@ -100,7 +100,8 @@ def alarm(e):
     far = [w["path"] for w in does.get("writes", []) if w.get("outside")]
     if e.get("verb") == "changed" and e.get("ok"):
         far += [o["path"] for o in e.get("outside") or []]
-    return "a file outside this project was changed" if any(not is_fine(p, places) for p in far) else ""
+    did = "created" if e.get("created") else "changed"
+    return f"a file outside this project was {did}" if any(not is_fine(p, places) for p in far) else ""
 
 def touches_our_settings(tool, inp, cwd):
     """The agent must not mark places as fine, pause recording or rewrite the log."""
@@ -223,7 +224,7 @@ def handle(d):
         if results:
             hide = lambda s: private.mask(scan(s)[1])[0].replace(MARKER, "[private]")
             add(kind="check", marks=[r["mark"] for r in results])
-            print(json.dumps({"systemMessage": claims.summary(results, hide)}), flush=True)
+            print(json.dumps({"systemMessage": "\n" + claims.summary(results, hide)}), flush=True)    # under "Stop says:"
         return 0
 
     if ev == "SessionStart":
@@ -331,7 +332,8 @@ def handle(d):
     if text:
         sent("tool", what, text, id=use)
     # Quiet unless something turns to a warning, and then once for each kind.
-    why = alarm(step) or ("a word from your private list reached Claude" if text and private.words(text)[0] else "")
+    made = isinstance(d.get("tool_response"), dict) and d["tool_response"].get("type") == "create"
+    why = alarm(dict(step, created=made)) or ("a word from your private list reached Claude" if text and private.words(text)[0] else "")
     if on and why:
         told = log[:-6] + ".warned"
         try:

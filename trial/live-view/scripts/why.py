@@ -4,6 +4,7 @@ It shows what Claude said, never what it thought: only the text Claude wrote to 
 transcript. That format is not documented and can change, and then the plain list of steps is shown instead."""
 import json, ntpath, os, re
 
+from claims import filler
 from story import BAD, clock
 
 SAID_MAX = 300
@@ -33,7 +34,7 @@ def turns(entries, when, hide, refused=frozenset()):
     out, pending, last_message = [], [], None
     for m in entries:
         try:
-            if m.get("isSidechain") or m.get("isMeta"):
+            if m.get("isSidechain") or m.get("isMeta") or filler(m):
                 continue
             content = (m.get("message") or {}).get("content")
             if m.get("type") == "user":

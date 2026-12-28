@@ -3,7 +3,7 @@ import json, os, subprocess, sys, time
 from pathlib import Path
 
 import pytest
-import re, urllib.error, urllib.parse, urllib.request
+import html, re, urllib.error, urllib.parse, urllib.request
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "live-view" / "scripts"))
 import cmdparse, page, story, why  # noqa: E402
@@ -523,3 +523,48 @@ def test_the_agent_cannot_use_the_page(box, web):
     r = box.hook("PreToolUse", tool_name="WebFetch", tool_input={"url": web.base}, tool_use_id="w")
     assert decision(r) == "deny"
     assert decision(bash(box, "PreToolUse", "curl http://127.0.0.1:3000/")) is None
+
+
+def shown(web):
+    return web.ask("/", Cookie=web.cookie)[1]
+
+
+def test_turning_off_asks_first_and_turning_on_restores_the_line(box, web):
+    box.hook("SessionStart")
+    web.post("line_on")
+    web.post("ask_off")
+    text = shown(web)
+    assert "Turn everything off?" in text and "open to Claude" in text
+    assert not (box.home / "log" / "off").exists()
+    web.post("off")
+    settings = box.home / ".claude" / "settings.json"
+    assert "--statusline" not in settings.read_text(encoding="utf-8")
+    web.post("on")
+    assert "--statusline" in settings.read_text(encoding="utf-8")
+    text = shown(web)
+    assert "Everything was off from" in text and "Recording has a problem" not in text
+    assert "This was off for a while" in box.view("--once")
+
+
+@pytest.mark.parametrize("entry,says", [
+    ("diary.txt", "Claude is now refused: diary.txt in your Documents folder."),
+    ("diary", "Claude has to ask you before opening diary.txt"),
+    ("holiday", "no file is protected by it"),
+    ("nothing.txt", "protects nothing right now"),
+    ("ab", "protects nothing: too short"),
+])
+def test_every_private_entry_says_what_it_protects(box, web, entry, says):
+    (box.home / "Documents").mkdir()
+    (box.home / "Documents" / "diary.txt").write_text("x", encoding="utf-8")
+    web.post("keep", entry)
+    text = html.unescape(shown(web))
+    assert says in text, text[:600]
+    listed = (box.home / ".roguestop" / "private.txt").read_text(encoding="utf-8").splitlines()
+    assert (entry in listed) == (entry != "ab")
+
+
+def test_the_page_points_to_its_button_not_to_a_command(box, web):
+    (box.home / ".roguestop" / "private.txt").unlink()
+    box.hook("SessionStart")
+    text = shown(web)
+    assert "use the box under" in text and "view.py --list" not in text

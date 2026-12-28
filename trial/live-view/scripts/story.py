@@ -116,7 +116,7 @@ def files_of(e):
     return [p for p in dict.fromkeys(found) if p and p not in ("a download", "something on your private list")]
 
 
-def build(events, extra=(), problems=(), paused=False, list_state=None, places=None):
+def build(events, extra=(), problems=(), paused=False, list_state=None, places=None, off=()):
     """Everything the views show. `list_state` is None when there is no private list."""
     places = fine_places() if places is None else places
     sent_by = {e["id"]: e for e in events if e["kind"] == "sent" and e.get("id")}
@@ -283,7 +283,11 @@ def build(events, extra=(), problems=(), paused=False, list_state=None, places=N
                 else:
                     say(t, "Claude looked around.", detail)
 
-    gaps = bool(problems) or paused or any(e["kind"] == "skipped" for e in events)
+    current.clear()
+    for start, end in off:
+        say(start, f"Everything was off from {clock(start)}" + (f" to {clock(end)}" if end else "")
+            + ". Nothing from that time is shown.", tone=UNKNOWN)
+    gaps = bool(problems) or paused or bool(off) or any(e["kind"] == "skipped" for e in events)
     cant = unseen or gaps
     lights = []
 
@@ -361,6 +365,8 @@ def build(events, extra=(), problems=(), paused=False, list_state=None, places=N
         headline = "Recording has a problem"
     elif paused:
         headline = "Recording is paused"
+    elif off and not attention:
+        headline = "This was off for a while"
     elif attention:
         headline = ("One thing" if attention == 1 else {2: "Two", 3: "Three", 4: "Four"}[attention] + " things") + " to look at"
     elif any(l["state"] == UNKNOWN for l in lights):

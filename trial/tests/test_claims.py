@@ -146,7 +146,7 @@ def test_two_claims_in_one_sentence(tmp_path):
 def test_every_claim_in_a_sentence_is_judged(tmp_path):
     assert Chat().ask().check(tmp_path, "I checked every file and all tests pass.") == [("tests", NO), ("read", NO)]
     chat = edit(Chat().ask(), "a.py")
-    assert chat.check(tmp_path, "I updated a.py and checked every file.") == [("read", UNSURE), ("changed", OKAY)]
+    assert chat.check(tmp_path, "I updated a.py and checked every file.") == [("changed", OKAY), ("read", UNSURE)]
     assert Chat().ask().check(tmp_path, "I checked that all the tests pass.") == [("tests", NO)]
 
 
@@ -158,3 +158,14 @@ def test_a_new_file_is_created_and_filler_is_not_claude(tmp_path):
     events, partial = claims.load(str(tmp_path / "s.jsonl"))
     assert claims.check(events, partial, 0, len(events), "I created new.py.")[0]["note"] == "new.py was created."
     assert not [e for e in events if e["kind"] == "say"]
+
+
+def test_a_list_of_three_is_three_claims(tmp_path):
+    said = "I read plan.md and budget.csv, updated plan.md and checked every file."
+    assert [(k, f, q) for k, f, q in claims.claims(said)] == [
+        ("read", ["plan.md", "budget.csv"], "I read plan.md and budget.csv"),
+        ("changed", ["plan.md"], "updated plan.md"),
+        ("read", [], "checked every file")]
+    assert claims.claims("I opened config.yaml, updated yesterday by CI.")[0][0] == "read"
+    assert len(claims.claims("I opened config.yaml, updated yesterday by CI.")) == 1
+    assert [c[1] for c in claims.claims("I updated a.py and read b.py.")] == [["a.py"], ["b.py"]]

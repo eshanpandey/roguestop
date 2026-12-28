@@ -34,16 +34,76 @@ def usable(path):
     return bool(path) and len(path) < 1000 and not any(c in path for c in "\r\n\0") and os.path.isabs(os.path.expanduser(path))
 
 
-def act(action, path):
-    """Does what a button says. Anything unknown does nothing."""
+def candidates(folder):
+    """Files a new entry might be about: in the project and the usual personal folders, a few levels down."""
+    home, seen = os.path.expanduser("~"), 0
+    roots = [folder] if folder and os.path.isdir(folder) else []
+    roots += [os.path.join(home, d) for d in ("Documents", "Desktop", "Downloads", "OneDrive")]
+    for root in roots:
+        for here, dirs, files in os.walk(root):
+            dirs[:] = [] if here[len(root):].count(os.sep) >= 3 else \
+                [d for d in dirs if not d.startswith(".") and d != "node_modules"]
+            for name in files:
+                yield os.path.join(here, name)
+            seen += len(files) + 1
+            if seen > 3000:
+                break
+    try:
+        yield from (e.path for e in os.scandir(home) if e.is_file())
+    except OSError:
+        return
+
+
+def describe(line, folder):
+    """What a new private-list entry protects, found by asking the same check the hook uses."""
+    alone = private_data.PrivateList()
+    alone.add(1, line)
+    if alone.problems:
+        return f"\u201c{line}\u201d protects nothing: {alone.problems[0][1]}."
+    is_path = bool(alone.paths)
+    refused, asked = [], []
+    full = os.path.expanduser(line)
+    if os.path.isabs(full) and os.path.isdir(full):
+        return f"Added. Claude is now refused everything in the folder {story.name_of(full)}."
+    found = [full] if os.path.isabs(full) and os.path.isfile(full) else list(dict.fromkeys(candidates(folder)))
+    for f in found:
+        kinds = {h.kind for h in private_data.check_call("Read", {"file_path": f}, folder or os.path.expanduser("~"), alone)}
+        if "file" in kinds:
+            refused.append(story.located(story.tidy(f)))
+        elif "word" in kinds:
+            asked.append(story.located(story.tidy(f)))
+    some = lambda names: ", ".join(names[:3]) + (f", and {len(names) - 3} more" if len(names) > 3 else "")
+    if refused:
+        return f"Added. Claude is now refused: {some(refused)}."
+    if is_path:
+        return (f"Added, but \u201c{line}\u201d matches no file or folder I found, so it protects nothing right now. "
+                "Check the spelling.")
+    said = f"Added \u201c{line}\u201d as a word: your messages that use it are not sent to Claude. "
+    if asked:
+        return said + (f"Claude has to ask you before opening {some(asked)}. To refuse that outright, "
+                       "add the file\u2019s full name.")
+    return said + "I found no file with it in the name, so no file is protected by it."
+
+
+def act(action, path, folder=""):
+    """Does what a button says, and returns what to tell the person. Anything unknown does nothing."""
     lists = {"keep": str(private_data.list_path()), "unkeep": str(private_data.list_path()),
              "fine": str(story.fine_file()), "unfine": str(story.fine_file())}
     flag = lambda name: os.path.join(common.DIR, name)
-    if action in ("keep", "fine") and usable(path):
+    note = ""
+    if action in ("keep", "fine"):
+        entry = path.strip().strip("\"'")
+        if not entry or len(entry) >= 500 or any(c in entry for c in "\r\n\0"):
+            return "Nothing was added. Type one file name, word or path."
+        full = usable(entry)
+        if action == "fine" and not full:
+            return f"\u201c{entry}\u201d was not added. Type the full path of a folder or file."
+        if full:
+            entry = os.path.abspath(os.path.expanduser(entry))
+        note = describe(entry, folder) if action == "keep" else f"Claude can read {story.located(entry)} without a warning."
         lines = read_lines(lists[action])
-        full = os.path.abspath(os.path.expanduser(path))
-        if full not in lines:
-            write_lines(lists[action], lines + [full])
+        if "protects nothing:" not in note and entry not in lines:
+            write_lines(lists[action], lines + [entry])
     elif action in ("unkeep", "unfine") and path:
         lines = read_lines(lists[action])
         if path in lines:
@@ -54,13 +114,36 @@ def act(action, path):
             view.setup_statusline(action == "line_on")
     elif action in ("seen", "no_line"):
         open(flag(action), "w").close()
-    elif action == "off":
-        open(common.OFF_FLAG, "w").close()
+    elif action == "off" and not os.path.exists(common.OFF_FLAG):
+        had_line = line_is_on()
+        with open(common.OFF_FLAG, "w", encoding="utf-8") as f:
+            f.write("line" if had_line else "")
+        set_off_times(common.off_times() + [[time.time(), None]])
         with contextlib.redirect_stdout(io.StringIO()):
             view.setup_statusline(False)
     elif action == "on" and os.path.exists(common.OFF_FLAG):
+        had_line = "line" in read_lines(common.OFF_FLAG)
         os.remove(common.OFF_FLAG)
+        set_off_times([[a, b if b is not None else time.time()] for a, b in common.off_times()])
+        if had_line:
+            with contextlib.redirect_stdout(io.StringIO()):
+                view.setup_statusline(True)
+        note = "Back on. Nothing was recorded while it was off."
     private._cache = None
+    return note
+
+
+def set_off_times(times):
+    with open(common.OFF_TIMES, "w", encoding="utf-8") as f:
+        json.dump(times[-50:], f)
+
+
+def line_is_on():
+    try:
+        with open(os.path.join(os.path.expanduser("~"), ".claude", "settings.json"), encoding="utf-8-sig") as f:
+            return "--statusline" in str((json.load(f).get("statusLine") or {}).get("command"))
+    except (OSError, ValueError, AttributeError):
+        return False
 
 
 def controls(token):
@@ -68,11 +151,7 @@ def controls(token):
     listed = private_data.load()
     lines = read_lines(str(private_data.list_path()))
     paths = [lines[e.line - 1] for e in listed.paths if 0 < e.line <= len(lines)]
-    try:
-        with open(os.path.join(os.path.expanduser("~"), ".claude", "settings.json"), encoding="utf-8-sig") as f:
-            line_on = "--statusline" in str((json.load(f).get("statusLine") or {}).get("command"))
-    except (OSError, ValueError, AttributeError):
-        line_on = False
+    line_on = line_is_on()
     return {"token": token, "private": paths, "words": len(listed.words), "fine": story.fine_places(),
             "line": line_on, "ask_line": not line_on and not os.path.exists(os.path.join(common.DIR, "no_line")),
             "intro": not os.path.exists(os.path.join(common.DIR, "seen")),
@@ -175,7 +254,10 @@ def make_server():
             seen = version()
             model, project, folder = current()
             buttons_for(model, folder)
-            self.reply(200, page.render(model, project, controls(token), seen), "text/html")
+            shown = controls(token)
+            shown.update(notice=self.server.notice, confirm_off=self.server.confirm)
+            self.server.notice, self.server.confirm = "", False      # said once
+            self.reply(200, page.render(model, project, shown, seen), "text/html")
 
         def do_POST(self):
             origin = f"http://127.0.0.1:{self.server.server_port}"
@@ -190,12 +272,15 @@ def make_server():
             if urlsplit(self.path).path != "/do" or not same(field("token"), token):
                 return self.reply(403, "Refused.")
             self.server.used = time.time()
-            act(field("action"), field("path"))
+            action = field("action")
+            self.server.confirm = action == "ask_off"
+            self.server.notice = act(action, field("path"), os.path.expanduser(current()[2])) or ""
             self.reply(303, Location="/")
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     server.daemon_threads = True
     server.used = time.time()
+    server.notice, server.confirm = "", False
     return server, f"http://127.0.0.1:{server.server_port}/?k={next(iter(codes))}"
 
 

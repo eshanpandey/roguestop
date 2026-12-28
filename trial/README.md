@@ -21,7 +21,8 @@ A page opens in your browser with the lights, what happened, and buttons. You ne
 handles this itself, so it costs no model call. Keep the cloned folder.
 
 On the page you can keep a file or folder private, mark one as always fine, show or remove the line under Claude
-Code's prompt, and turn everything off. It is served to this computer only, needs a one-time code to open, and
+Code's prompt, and turn everything off (it asks first, and the same page turns it back on). When you add to the
+private list, the page says what the entry protects, or that it protects nothing. It is served to this computer only, needs a one-time code to open, and
 accepts changes only from itself. Claude is refused the obvious ways to start or reach it, but it runs as you: a
 program that can control your browser or screen could still press the buttons.
 
@@ -52,9 +53,7 @@ that need a look are shown. What was kept back comes first, but a warning is nev
 
     python $HOME/.claude/sharing-view/view.py              # three lights, then what happened; Ctrl+C to close
     python $HOME/.claude/sharing-view/view.py --details    # with the exact commands and file names
-    python $HOME/.claude/sharing-view/view.py --page       # the same in your browser; leave it running
-
-The page is one local file that reloads itself. It starts no server and loads nothing from the network.
+    python $HOME/.claude/sharing-view/view.py --page       # the page that the slash command opens
 
 | Mark | Means |
 |---|---|
