@@ -250,3 +250,28 @@ def test_moving_into_a_subfolder_leaves_the_project_the_project(tmp_path):
     chat.lines[-2][1]["cwd"] = f"{CWD}/sub"
     chat.check(tmp_path, "Done.")
     assert not [line for line in claims.report(str(tmp_path / "s.jsonl"), "Done.")[1] if "outside" in line]
+
+
+def test_scratch_files_are_not_news(tmp_path):
+    chat = Chat().ask().call("Write", file_path="/tmp/x/probe.py").run("echo a > /tmp/out.txt")
+    chat.call("Edit", file_path="/home/u/.claude/notes.md")
+    chat.check(tmp_path, "Done.")
+    assert claims.report(str(tmp_path / "s.jsonl"), "Done.")[1] == []
+    chat = Chat().ask().run("echo a > /etc/hosts")
+    chat.check(tmp_path, "Done.")
+    assert claims.report(str(tmp_path / "s.jsonl"), "Done.")[1] == ["A command may have changed files I can't see."]
+
+
+@pytest.mark.parametrize("command,shown", [
+    ("grep -rn x /etc/app 2>/dev/null", False), ("cat ~/notes.txt | head", False), ("git pull -q", False),
+    ("x=$(ls /etc 2>/dev/null)", False), ("python3 -c \"open('out.txt','w').write('x')\"", False),
+    ("echo a > /home/u/other/out.txt", True), ("python3 -c \"open('/home/u/x','w').write('y')\"", True),
+    ("git clone https://example.com/r.git /home/u/r", True),
+    ("cd /home/u/other && git worktree list", False),
+])
+def test_after_a_comparison_only_what_lies_outside_is_unseen(tmp_path, command, shown):
+    chat = Chat().ask().run(command)
+    chat.check(tmp_path, "Done.")
+    events, partial = claims.load(str(tmp_path / "s.jsonl"))
+    looked = {"complete": True, "root": CWD, "new": [], "changed": [], "removed": [], "known": []}
+    assert bool(claims.facts(events, 0, partial, observed=looked)) == shown

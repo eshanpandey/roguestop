@@ -602,6 +602,10 @@ def some(names):
     return ", ".join(names[:3]) + (f" and {len(names) - 3} more" if len(names) > 3 else "")
 
 
+# Scratch space and Claude Code's own folder: writing there is not news.
+SCRATCH = re.compile(r"(?i)^(/private)?/(tmp|var/tmp|var/folders)/|/appdata/local/temp/|/\.claude/")
+
+
 def facts(events, start, partial, kept=0, refused=0, observed=None):
     """Plain lines about the request that began at `start`.
 
@@ -633,6 +637,8 @@ def facts(events, start, partial, kept=0, refused=0, observed=None):
             continue
         if e["name"] in EDITORS:
             for p in map(fold, changes(e)[0]):
+                if far(p) and SCRATCH.search(p):
+                    continue
                 if far(p):
                     outside[p] = outside.get(p) or bool(e.get("created"))
                 elif not p.startswith("/tmp/") or cwd.startswith("/tmp/"):
@@ -641,8 +647,19 @@ def facts(events, start, partial, kept=0, refused=0, observed=None):
         elif command_of(e) is not None:
             sure, maybe = changes(e)
             git_only = all(program in ("git", "cd", "echo") for program, _, _, _ in _parts(e))
-            unseen_write = unseen_write or any(far(p) for p in sure) or maybe and not git_only \
-                or not looked and bool(sure or maybe)
+            real = [p for p in map(fold, sure) if p.rstrip(")\"'`") != "/dev/null" and not SCRATCH.search(p)]
+            elsewhere = any(far(p) for p in real)
+            if looked:      # the project itself was compared; only what lies outside it is unseen
+                # Or a script that writes, or a new copy of a repository, naming a place outside.
+                could = WRITES_IN_SCRIPT.search(command_of(e)) or any(
+                    own_script(program) or program == "git" and (args[:1] == ["clone"] or args[:2] == ["worktree", "add"])
+                    for program, args, _, _ in _parts(e))
+                elsewhere = elsewhere or bool(could) and any(
+                    far(p) and not SCRATCH.search(p) for p in re.findall(r"(?<![\w.])(?:~|/home|/Users|/etc|/opt|[A-Za-z]:)/[^\s\"';|&)]+", command_of(e)))
+            else:           # a script that names only scratch files is taken to write only those
+                named_scratch = bool(sure) and not real
+                elsewhere = bool(real) or maybe and not git_only and not named_scratch
+            unseen_write = unseen_write or elsewhere
         code = code or code_change(e, roots) == "yes"
         if e["name"] == "Read" and far(e["input"].get("file_path", "")):
             far_read.append(base(e["input"]["file_path"]))
