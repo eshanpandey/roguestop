@@ -100,6 +100,14 @@ custom_rules:
     message: Touches billing data
 ```
 
+## Your live systems
+
+RogueStop takes `prod`, `production` and `live-db` in a host, database, context, namespace or app name to mean a [live system](RULES.md#live-systems). If yours are named differently, list them:
+
+```yaml
+production_markers: [prod, production, live-db, main-cluster, orders-db]
+```
+
 ## Optional classifier stage
 
 For plain-language injections the rules miss, you can turn on a model-based second stage. It is **off by default**: with no `classifier:` section in the policy (or `backend: none`), RogueStop runs on its rules alone and never contacts a model. When on, it only scores tool output that the rules found clean, and only for tools that read rather than change things:

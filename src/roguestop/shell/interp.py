@@ -60,6 +60,7 @@ class Env:
     remote: str = ""          # "container" or "ssh"
     calls: int = 0
     foreign: bool = False     # started by sudo, su, env -i and the like: it may not get the hook's environment
+    live: str = ""            # running inside a live system: the production marker that said so
 
     def fork(self, **changes: object) -> "Env":
         new = replace(self, vars={k: list(v) for k, v in self.vars.items()}, aliases=dict(self.aliases), funcs=dict(self.funcs),
@@ -125,6 +126,9 @@ class Shell:
         self.created: list[str] = []        # files that a redirect would make new
         self.acts = False                   # something here does more than read
         self.changes: list[tuple] = []      # deletes and overwrites seen, for `roguestop undo` to copy first
+        self.markers: tuple[str, ...] = ()  # words that mark a target as live (live.py)
+        self.refs: tuple[str, ...] = ()     # variables named by the command now being looked at
+        self.assigns: dict[str, str] = {}   # `NAME=value` set for that command alone
 
     def env(self) -> Env:
         return Env(cwds=[self.paths.cwd])
@@ -618,6 +622,7 @@ class Shell:
 
     # -- simple commands -----------------------------------------------------------------
     def simple(self, node: Simple, env: Env, stdin: str) -> str:
+        self.refs = tuple(dict.fromkeys(n for w in node.words for n in self.names(w)))
         names = sorted({n for w in node.words for n in self.names(w) if len(env.vars.get(n, ())) > 1})
         if names:       # a variable that could hold one of several values: try each
             out = ""
@@ -639,6 +644,7 @@ class Shell:
             if not node.words:
                 env.assign(name, text)
         fields = [f for w in node.words for f in self.expand(w, env)]
+        self.assigns = {n: self.joined(v, env) for n, _, v in node.assigns if isinstance(v, Word)} if fields else {}
         given = {n: self.joined(v, env) for n, _, v in node.assigns if n in TEMP_VARS and isinstance(v, Word)} if fields else {}
         kept = {n: env.vars.get(n) for n in given}
         env.vars.update({n: [v] for n, v in given.items()})       # `TMPDIR=/ sh -c ...`: the child sees this one
