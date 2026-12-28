@@ -94,7 +94,7 @@ def main():
 
     for shell in (["bash", "powershell"] if WINDOWS else ["bash"]):
         screen = view(shell, "--once")
-        check(f"view from {shell}", "What happened" in screen and "problem" not in screen, screen)
+        check(f"view from {shell}", "hat happened" in screen and "problem" not in screen, screen)
         screen = view(shell, "--technical", "--once")
         check(f"detailed view from {shell}", "no recording problems" in screen, screen)
         receipt = view(shell, "--receipt")
@@ -102,7 +102,7 @@ def main():
 
     view("bash", "--page", "--once")
     page = log_dir / "page.html"
-    check("page written", page.exists() and "What happened" in page.read_text(encoding="utf-8"))
+    check("page written", page.exists() and "hat happened" in page.read_text(encoding="utf-8"))
 
     view("bash", "--statusline", "on")
     command = json.loads((home / ".claude" / "settings.json").read_text(encoding="utf-8"))["statusLine"]["command"]
@@ -126,6 +126,22 @@ def main():
                            input=json.dumps({"session_id": session_id, "cwd": str(proj)}).encode())
         line = re.sub(r"\x1b\[[0-9;]*m", "", r.stdout.decode("utf-8", "replace"))
         check(f"real block shows kept back first at width {width}", line.startswith("■ 1 kept back"), line)
+
+    # The "why" story, read from the transcript the real Claude Code wrote.
+    for p in log_dir.glob("*.jsonl"):
+        p.unlink()
+    session("MAIN-MARK what is in my file", [["Bash", {"command": "cat a.txt"}, {"say": "I'll look at your file."}],
+                                             ["Bash", {"command": "ls"}]])
+    screen = view("bash", "--once")
+    check("why story from a real transcript", "You asked:" in screen and "I'll look at your file." in screen
+          and "Claude didn't say why." in screen, screen)
+
+    view("bash", "--explain", "on")
+    sent, text = session("MAIN-MARK go", [])
+    check("explain setting reaches the model", "one short plain sentence" in sent, text[-800:])
+    view("bash", "--explain", "off")
+    sent, text = session("MAIN-MARK go", [])
+    check("explain setting is off again", "one short plain sentence" not in sent, text[-800:])
 
     sent, text = session("MAIN-MARK tell me about Zebrafinch", [])
     check("prompt with a listed word is not sent", "tell me about" not in sent, text[-800:])

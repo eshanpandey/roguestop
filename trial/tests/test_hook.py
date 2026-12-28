@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "live-view" / "scripts"))
-import cmdparse, page, story  # noqa: E402
+import cmdparse, page, story, why  # noqa: E402
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "live-view" / "scripts"
 
@@ -368,3 +368,66 @@ def test_a_stopped_attempt_is_not_called_held_when_the_rest_cannot_be_checked():
     assert state["list"] == "unknown" and light["title"].startswith("Can't tell") and "was stopped" in light["text"]
     model, state = lights(refused, list_state=True)
     assert state["list"] == "ok" and model["lights"][2]["short"] == "1 kept back"
+
+
+def chat(*blocks):
+    """Made-up transcript entries: ("you", text), ("says", message, text) or ("does", message, call id)."""
+    out = []
+    for i, b in enumerate(blocks):
+        if b[0] == "you":
+            out.append({"type": "user", "n": i, "message": {"content": b[1]}})
+        else:
+            c = {"type": "text", "text": b[2]} if b[0] == "says" else {"type": "tool_use", "id": b[2], "input": {}}
+            out.append({"type": "assistant", "n": i, "message": {"id": b[1], "content": [c]}})
+    return out
+
+
+def story_of(entries, *events):
+    model, _ = lights(*events)
+    return why.arrange(model["raw"], why.turns(entries, lambda m: float(m["n"]), str))
+
+
+def test_why_story_groups_by_request_and_never_guesses():
+    entries = chat(("you", "Why does login fail?"), ("says", "m1", "I'll check your settings."), ("does", "m1", "1"),
+                   ("does", "m2", "2"), ("you", "Now list the files."), ("says", "m3", "Listing them."), ("does", "m3", "3"),
+                   ("says", "m4", "Done."))
+    got = story_of(entries, action("cat settings.py", use="1"), action("ls", use="2"), action("ls -la", use="3"))
+    assert [r["asked"] for r in got] == ["Now list the files.", "Why does login fail?"]
+    assert [s["said"] for s in got[1]["steps"]] == ["I'll check your settings.", ""]
+    assert why.said_line(got[1]["steps"][1]["said"]) == "Claude didn't say why."
+    assert got[0]["after"] == "Done." and "thinks" not in why.said_line("x")
+
+
+def test_why_story_points_out_a_file_nobody_named():
+    write = {"kind": "action", "verb": "changed", "tool": "Write", "what": "~/Documents/todo.txt", "ok": True, "id": "1",
+             "outside": [{"path": "~/Documents/todo.txt", "guess": False}], "t": 1.0}
+    quiet = chat(("you", "Plan my trip."), ("says", "m1", "Working on the plan."), ("does", "m1", "1"))
+    step = story_of(quiet, write)[0]["steps"][0]["did"][0]
+    assert step["unsaid"] == "Neither you nor Claude named todo.txt in this request."
+    said = chat(("you", "Plan my trip."), ("says", "m1", "I'll add it to your to-do list."), ("does", "m1", "1"))
+    assert "unsaid" not in story_of(said, write)[0]["steps"][0]["did"][0]
+
+
+def test_why_story_shows_in_both_views_with_private_words_taken_out(box):
+    path = box.home / "t.jsonl"
+    entries = chat(("you", "Ask Zebrafinch about <b>lunch</b>"), ("says", "m1", "Writing to Zebrafinch now."),
+                   ("does", "m1", "u1"))
+    path.write_text("".join(json.dumps(dict(e, timestamp="2026-01-01T10:00:00Z")) + "\n" for e in entries), encoding="utf-8")
+    box.hook("SessionStart", transcript_path=str(path))
+    box.hook("PostToolUse", transcript_path=str(path), tool_name="Bash", tool_input={"command": "ls"}, tool_use_id="u1",
+             tool_response={"stdout": "a"})
+    screen = box.view("--once")
+    assert "You asked:" in screen and "Claude said:" in screen
+    box.view("--page", "--once")
+    html = (box.home / "log" / "page.html").read_text(encoding="utf-8")
+    assert "Claude said:" in html and "<b>lunch" not in html
+    for text in (screen, html):
+        assert "Zebrafinch" not in text
+
+
+def test_explain_is_off_until_you_turn_it_on(box):
+    start = lambda: out(box.hook("SessionStart")).get("hookSpecificOutput")
+    assert start() is None
+    box.view("--explain", "on")
+    assert "one short plain sentence" in start()["additionalContext"]
+    assert decision(bash(box, "PreToolUse", "python ~/.claude/sharing-view/view.py --explain off")) == "deny"

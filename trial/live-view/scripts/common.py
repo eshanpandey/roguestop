@@ -4,6 +4,9 @@ import glob, json, os, time
 DIR = os.environ.get("SHARING_VIEW_DIR") or os.path.join(os.path.expanduser("~"), ".claude", "sharing-view")
 ERRORS = os.path.join(DIR, "errors.log")
 MASK_FLAG = os.path.join(DIR, "mask-on")
+EXPLAIN_FLAG = os.path.join(DIR, "explain-on")
+EXPLAIN = ("Before each tool call, first tell the user in one short plain sentence, for someone who is not technical, "
+           "what you are about to do and why.")
 PAUSE_FLAG = os.path.join(DIR, "paused")
 ONLY = os.path.join(DIR, "only-folders.txt")
 BEFORE = os.path.join(DIR, "statusline-before.json")

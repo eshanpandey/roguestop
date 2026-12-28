@@ -65,7 +65,7 @@ def touches_our_settings(tool, inp, cwd):
     from private_data import without_elsewhere
     command = inp.get("command")
     if tool in COMMAND_TOOLS and isinstance(command, str):
-        if re.search(r"view\.py[^\n;|&]*--(fine|pause|only|delete|mask|statusline)", command):
+        if re.search(r"view\.py[^\n;|&]*--(fine|pause|only|delete|mask|statusline|explain)", command):
             return True
         return bool(re.search(r"(always-fine\.txt|[\\/]sharing-view[\\/]|\.roguestop)", without_elsewhere(command))
                     and verb_changes(tool, command))
@@ -112,7 +112,7 @@ def reply(event, **k):
     print(json.dumps({"hookSpecificOutput": dict(hookEventName=event, **k)}), flush=True)
 
 def handle(d):
-    from common import DIR, MARKER, MASK_FLAG, prune, recording
+    from common import DIR, EXPLAIN, EXPLAIN_FLAG, MARKER, MASK_FLAG, prune, recording
     from scan import scan
     import private
 
@@ -167,7 +167,10 @@ def handle(d):
                     f"sys.path.insert(0, {here!r})\nrunpy.run_path({os.path.join(here, 'view.py')!r}, run_name='__main__')\n")
         add(kind="start", cwd=clean_cwd(cwd, private, MARKER), transcript=transcript)
         state = "is recording" if on else "is NOT recording this session (paused, or this folder is not on your list)"
-        print(json.dumps({"systemMessage": f"Live view {state}. In a second terminal: python $HOME/.claude/sharing-view/view.py"}), flush=True)
+        out = {"systemMessage": f"Live view {state}. In a second terminal: python $HOME/.claude/sharing-view/view.py"}
+        if on and os.path.exists(EXPLAIN_FLAG):
+            out["hookSpecificOutput"] = {"hookEventName": ev, "additionalContext": EXPLAIN}
+        print(json.dumps(out), flush=True)
         for p in (os.path.join(cwd, "CLAUDE.md"), os.path.join(os.path.expanduser("~"), ".claude", "CLAUDE.md")):
             if os.path.isfile(p):
                 with open(p, encoding="utf-8", errors="replace") as f:

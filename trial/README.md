@@ -64,6 +64,19 @@ Claude Code's own memory notes, skills and plugins are already treated that way.
 Also: `--technical` (the earlier detailed view), `--receipt` (what the session did), `--list` (create your private
 list and show where it is).
 
+## The "why" story
+
+The full view and the page group what happened under each thing you asked, with what Claude said before each step.
+It is what Claude **said**, not what it thought: Claude's private thinking is not available. When it said nothing
+first, the view says "Claude didn't say why". When a personal or outside file was touched and neither you nor
+Claude named it in that request, the view says so (it matches the file's name, so "your notes" does not count;
+deletions are not covered). It reads Claude Code's local transcript, whose format can change.
+
+    python $HOME/.claude/sharing-view/view.py --explain on    # ask Claude to say what it is doing before each step
+
+This is off by default. It adds one instruction at session start and about a sentence of output per step, and
+Claude may not always follow it.
+
 ## Pause it, or limit it to some projects
 
     python $HOME/.claude/sharing-view/view.py --pause        # record nothing, anywhere
@@ -98,6 +111,9 @@ leave `~/.roguestop` itself if you use RogueStop.
 `~/.claude/sharing-view/`: one log per session with file names, commands, sizes and counts, never file contents,
 prompts, listed words or secret values. A refused listed file is not named. Logs are deleted after 7 days without
 use (`SHARING_VIEW_DAYS`), or now with `view.py --delete`. Claude Code's own transcripts are separate.
+
+The browser page (`page.html` in that folder) is the exception: while you use `--page` it holds your requests and
+what Claude said, with listed words and secrets taken out. `--delete` removes it.
 
 ## If something breaks
 

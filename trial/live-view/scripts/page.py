@@ -3,6 +3,7 @@ because file names and commands are untrusted."""
 import base64, hashlib, html, time
 
 import story
+import why
 
 SCRIPT = """
 var open = JSON.parse(sessionStorage.getItem('open') || '[]');
@@ -31,6 +32,10 @@ h1{font-size:1.7rem;margin:0 0 1rem}
 .warn{background:#c6282822;padding:.6rem 1rem;border-radius:.5rem}
 .old{opacity:.4}
 .flag{white-space:nowrap}
+section{border-top:1px solid #8884;padding-top:.2rem}h3{font-size:1.05rem;margin:.8rem 0 .3rem}
+.said{margin:.7rem 0 .2rem;border-left:.2rem solid #8886;padding-left:.7rem}
+section ul{margin:.2rem 0 .2rem .9rem}.unsaid{font-weight:600;color:#a15c00}
+@media (prefers-color-scheme:dark){.unsaid{color:#ffb224}}
 ul{list-style:none;padding:0}li{margin:.5rem 0}
 time{opacity:.85;margin-right:.6rem}
 summary{cursor:pointer;opacity:.85;font-size:.85rem}
@@ -55,13 +60,41 @@ def render(model, project=""):
     for l in model["lights"]:
         out.append(f"<div class='light {l['state']}'><span class='badge'>{e(story.MARK[l['state']])} "
                    f"{e(story.WORD[l['state']])}</span><span><b>{e(l['title'])}</b>{e(l['text']).replace('--list', '<span class="flag">--list</span>')}</span></div>")
-    out.append("</div><h2>What happened, newest first</h2><ul>")
-    for i, s in enumerate(model["story"][:100]):
+    out.append("</div>")
+    count = [0]
+
+    def item(s):
+        count[0] += 1
         times = f" ({s['n']} times)" if s["n"] > 1 else ""
-        key = f"d{int(s['t'] * 1000)}-{len(model['story']) - i}"
         out.append(f"<li><time>{e(story.clock(s['t']))}</time>{e(s['text'])}{e(times)}")
+        if s.get("unsaid"):
+            out.append(f"<div class='unsaid'>{e(s['unsaid'])}</div>")
         if s["detail"]:
+            key = f"d{int(s['t'] * 1000)}-{e(s.get('id') or count[0])}-{len(s['detail'])}"
             out.append(f"<details id='{key}'><summary>show details</summary><pre>{e(chr(10).join(s['detail']))}</pre></details>")
         out.append("</li>")
-    out.append(f"</ul><script>{SCRIPT}</script></body></html>")
+
+    requests = model.get("requests") or []
+    if requests:
+        out.append("<h2>What you asked and what happened, latest request first</h2>")
+        for r in requests[:30]:
+            asked = f"You asked: \u201c{r['asked']}\u201d" if r["asked"] else "Before your first request"
+            out.append(f"<section><h3>{e(asked)}</h3>")
+            for step in r["steps"]:
+                said = why.said_line(step["said"])
+                if said:
+                    out.append(f"<p class='said'>{e(said)}</p>")
+                out.append("<ul>")
+                for s in step["did"]:
+                    item(s)
+                out.append("</ul>")
+            if r["after"]:
+                out.append(f"<p class='said'>{e('Then Claude said: ' + chr(0x201c) + r['after'] + chr(0x201d))}</p>")
+            out.append("</section>")
+    else:
+        out.append("<h2>What happened, newest first</h2><ul>")
+        for s in model["story"][:100]:
+            item(s)
+        out.append("</ul>")
+    out.append(f"<script>{SCRIPT}</script></body></html>")
     return "".join(out)

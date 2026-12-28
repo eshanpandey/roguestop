@@ -126,8 +126,11 @@ def build(events, extra=(), problems=(), paused=False, list_state=None, places=N
     deletes = unseen = stopped_files = stopped_prompts = leaked = partial = own = 0
     live, secrets = [], {}
 
-    def say(t, text, detail=(), tone=""):
-        story.append({"t": t, "text": text, "detail": [d for d in detail if d], "tone": tone, "n": 1})
+    current = {}
+
+    def say(t, text, detail=(), tone="", names=()):
+        story.append({"t": t, "text": text, "detail": [d for d in detail if d], "tone": tone, "n": 1,
+                      "names": [name_of(p) for p in names if p != "something on your private list"], **current})
 
     def what_was_seen(got):
         if not got:
@@ -141,6 +144,8 @@ def build(events, extra=(), problems=(), paused=False, list_state=None, places=N
 
     for e in list(events) + list(extra):
         kind, t = e["kind"], e.get("t", 0)
+        current.clear()
+        current.update(id=e.get("id"), action=kind == "action", source=e.get("source"))
         if kind == "sent":
             leaked += e.get("private") or 0
             partial += bool(e.get("partial"))
@@ -191,7 +196,7 @@ def build(events, extra=(), problems=(), paused=False, list_state=None, places=N
                     for p in far:
                         did = wrote(e, p, True)
                     if far:
-                        say(t, f"Claude {did} {located(far[0])}.", detail, LOOK)
+                        say(t, f"Claude {did} {located(far[0])}.", detail, LOOK, far)
                     else:
                         did = wrote(e, what, False) if not outside else "changed"
                         say(t, f"Claude {did} {name_of(what)}.", detail)
@@ -204,7 +209,7 @@ def build(events, extra=(), problems=(), paused=False, list_state=None, places=N
                         say(t, "Claude read from a place you marked as fine, or its own notes.", detail)
                     else:
                         far_read[p] = went
-                        say(t, f"Claude read {located(p, 'from')}.", detail, LOOK)
+                        say(t, f"Claude read {located(p, 'from')}.", detail, LOOK, [p])
                 else:
                     say(t, f"Claude {'read ' + name_of(what) if tool == 'Read' else 'searched the project'}.", detail)
                 continue
@@ -242,11 +247,11 @@ def build(events, extra=(), problems=(), paused=False, list_state=None, places=N
                         "system": "Claude changed something on a live system."}[does["live"]], detail, LOOK)
                 said = True
             for did, p in saved_far:
-                say(t, f"Claude {did} {located(p)}.", detail, LOOK)
+                say(t, f"Claude {did} {located(p)}.", detail, LOOK, [p])
                 said = True
             warn = [p for p in far if not is_fine(p, places)]
             if warn:
-                say(t, f"Claude read {group(warn, 'from')}.", detail, LOOK)
+                say(t, f"Claude read {group(warn, 'from')}.", detail, LOOK, warn)
                 said = True
             if far and not warn and not said and not does.get("unseen"):
                 say(t, "Claude read from a place you marked as fine, or its own notes.", detail)
@@ -352,6 +357,7 @@ def build(events, extra=(), problems=(), paused=False, list_state=None, places=N
     else:
         headline = "Nothing needs your attention"
 
+    raw = [dict(s) for s in story]
     story.sort(key=lambda s: s["t"], reverse=True)
     short = []
     for s in story:      # "Claude looked around" five times in a row is one line
@@ -360,7 +366,8 @@ def build(events, extra=(), problems=(), paused=False, list_state=None, places=N
             short[-1]["detail"] += s["detail"]
         else:
             short.append(s)
-    return {"headline": headline, "problems": list(problems), "paused": paused, "lights": lights, "story": short}
+    return {"headline": headline, "problems": list(problems), "paused": paused, "lights": lights, "story": short,
+            "raw": raw, "requests": []}
 
 
 def clock(t):

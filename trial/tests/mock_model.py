@@ -25,7 +25,9 @@ class H(BaseHTTPRequestHandler):
         content=[{'type':'thinking','thinking':'','signature':'c2ln'}] if r.get('tools') else []
         if done<len(steps):
             name,inp,*note=steps[done]
-            if note: content=[{'type':'thinking','thinking':note[0],'signature':'c2ln'}]
+            say=note[0]['say'] if note and isinstance(note[0],dict) else None     # words shown to the user
+            if say: content.append({'type':'text','text':say})
+            elif note and isinstance(note[0],str): content=[{'type':'thinking','thinking':note[0],'signature':'c2ln'}]
             time.sleep(float(os.environ.get('SLOW','0')))
             content.append({'type':'tool_use','id':f'toolu_{n:03}_{done}','name':name,'input':inp});stop='tool_use'
         else:

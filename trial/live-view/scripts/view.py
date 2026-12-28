@@ -9,6 +9,7 @@
     python view.py --receipt    print the receipt for that session
     python view.py --list       create your private list if needed and show where it is
     python view.py --mask on    also hide listed words in tool output (off by default)
+    python view.py --explain on ask Claude to say what it is doing before each step (off by default)
     python view.py --pause      stop recording in every project (--resume to start again)
     python view.py --only       record only in this folder (repeat in others; --everywhere to undo)
     python view.py --delete     delete every stored log
@@ -19,7 +20,7 @@ import json, os, re, shutil, subprocess, sys, textwrap, time, webbrowser
 from datetime import datetime
 
 import common, private
-import page, private_data, receipt, story
+import page, private_data, receipt, story, why
 from record import label
 from scan import scan
 
@@ -265,6 +266,9 @@ def model_of(path, events):
     bad += [f"Line {n} of your private list is ignored: {why}." for n, why in listed.problems[:3]]
     model = story.build(events, extra, bad, not common.recording(cwd or os.getcwd()),
                         True if listed.exists and (listed.paths or listed.words) else None)
+    hide = lambda s: private.mask(scan(s)[1])[0].replace(common.MARKER, "[private]")
+    refused = {e.get("id") for e in events if e.get("reason") == "private list"}
+    model["requests"] = why.arrange(model["raw"], why.turns(lines(transcript_of(events)), when, hide, refused))
     return model, os.path.basename(cwd) or cwd
 
 def colours():
@@ -296,20 +300,44 @@ def plain(model, project, w, h, details=False):
             out += [f"{' ' * indent}{c['b']}{x.strip()}{c['x']}" for x in title[1:]]
         out += wrap(l["text"], indent)
         out.append("")
-    out.append(f"{c['b']}What happened, newest first{c['x']}")
-    body = []
-    for s in model["story"]:
+    title = "What you asked and what happened, latest request first" if model.get("requests") else \
+        "What happened, newest first"
+    out += [f"{c['b']}{x}{c['x']}" for x in wrap(title, 0)]
+
+    def step_lines(s, indent):
         times = f" ({s['n']} times)" if s["n"] > 1 else ""
-        block = wrap(s["text"] + times, 7, story.clock(s["t"]).ljust(5) + "  ")
+        block = wrap(s["text"] + times, indent + 7, " " * indent + story.clock(s["t"]).ljust(5) + "  ")
+        if s.get("unsaid"):
+            block += [f"{c[story.LOOK]}{x}{c['x']}" for x in wrap(s["unsaid"], indent + 7)]
         if details:
             for d in s["detail"]:
-                block += [f"{c['d']}{x}{c['x']}" for x in wrap(d, 9)]
+                block += [f"{c['d']}{x}{c['x']}" for x in wrap(d, indent + 9)]
+        return block
+
+    body = []
+    for r in model.get("requests") or []:
+        block = [""] if body else []
+        asked = f"You asked: \u201c{r['asked']}\u201d" if r["asked"] else "Before your first request"
+        block += [f"{c['b']}{x}{c['x']}" for x in wrap(asked, 2, "")]
+        for step in r["steps"]:
+            said = why.said_line(step["said"])
+            if said:
+                block += wrap(said, 4, "  ")
+            for s in step["did"]:
+                block += step_lines(s, 4)
+        if r["after"]:
+            block += wrap("Then Claude said: \u201c" + r["after"] + "\u201d", 4, "  ")
         body.append(block)
+    if not model.get("requests"):
+        body = [step_lines(s, 0) for s in model["story"]]
     foot = [] if details else [f"{c['d']}{x}{c['x']}" for x in wrap("Exact commands: add --details.", 0)]
     room = h - len(out) - len(foot) if h else 10 ** 9
     for i, block in enumerate(body):
         if len(block) > room - 1:
-            out.append(f"{c['d']}… {len(body) - i} older{c['x']}")
+            if i == 0 and model.get("requests") and room > 4:     # keep the question and the newest steps
+                out += block[:1] + [f"{c['d']}\u2026 earlier steps{c['x']}"] + block[-(room - 2):]
+            else:
+                out.append(f"{c['d']}\u2026 {len(body) - i} older{c['x']}")
             break
         out += block
         room -= len(block)
@@ -505,6 +533,15 @@ def main(argv):
         elif os.path.exists(common.MASK_FLAG):
             os.remove(common.MASK_FLAG)
         return print("Listed words are now " + ("hidden in tool output (not in failed commands)." if on else "not hidden in tool output."))
+    if "--explain" in argv:
+        on = argv[argv.index("--explain") + 1:][:1] == ["on"]
+        if on:
+            open(common.EXPLAIN_FLAG, "w").close()
+        elif os.path.exists(common.EXPLAIN_FLAG):
+            os.remove(common.EXPLAIN_FLAG)
+        return print("From your next Claude Code session, Claude is " +
+                     ("asked to say one plain sentence before each step. It may not always do it." if on else
+                      "no longer asked to explain each step."))
     if "--receipt" in argv:
         return print_receipt()
     last = None
