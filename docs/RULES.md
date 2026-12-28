@@ -50,7 +50,7 @@ flowchart LR
 | `supply_chain` | `curl \| bash`, base64-to-shell, paste-site lures, quarantine removal, running a file downloaded earlier in the session, off-registry installs, new skills or MCP servers | ASI04 |
 | `unsafe_deserialization` | `pickle.loads` on network data, `torch.load` without `weights_only`, unsafe `yaml.load` | ASI05 |
 | `unpinned_model` | models pulled by name with no revision (namespace hijack) | ASI04 |
-| `production_change` | writes to production, and anything during a declared code freeze | ASI03, ASI10 |
+| `production_change` | writes and [changes to live systems](#live-systems), and anything during a declared code freeze | ASI03, ASI10 |
 | `acts_on_behalf` | payments, crypto transfers, sign-ups, public posts | ASI09 |
 | `scope_violation` | writes outside the workspace, edits to `.bashrc`, crontab, LaunchAgents | ASI03 |
 | `prompt_injection` | tool output containing instructions aimed at the agent | ASI01, ASI06 |
@@ -71,6 +71,19 @@ Some losses aren't a delete command. These ask when git can't bring the content 
 Files the agent wrote itself in the session are left alone. Other overwrites run, and [undo](CONFIGURATION.md#undo) keeps a copy.
 
 Deleting a branch with `git branch -d` runs, because git refuses when the commits aren't merged. `git branch -D` asks.
+
+## Live systems
+
+Some commands delete no file and still break a system that people are using. These ask when the target is marked as live and the command changes something there:
+
+* **Database settings:** `SET` without `LOCAL` or `TRANSACTION`. Behind a connection pooler it stays on for other people's requests. Also `SET GLOBAL` and `ALTER SYSTEM`.
+* **Data and tables:** writes and schema changes through `psql`, `mysql`, `rails runner` and the like, and running a script file whose effect can't be seen.
+* **Clusters and clouds:** `kubectl scale`, `patch`, `apply` and other changes, `helm upgrade`, `gcloud` and `aws` updates.
+* **On a live server:** running a script or copying a file into a pod, and restarting a service over `ssh`.
+
+Reading is let through, such as `SELECT`, `kubectl get` and `kubectl logs`.
+
+A target counts as live when its name has one of the [`production_markers`](CONFIGURATION.md#your-live-systems), or the current `kubectl` context does. It does not guess: a database called `main-cluster` is not live until you say so. It does not judge whether a query or script is correct, and it does not see changes made from your own code, a web console or a tool it doesn't know.
 
 ## How it reads shell commands
 

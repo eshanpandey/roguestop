@@ -25,6 +25,7 @@ from .embedded import embedded_scripts
 from .models import Finding, Severity, ToolCall
 from .policy import Policy
 from .shell import Analysis, Paths, analyse, analyse_sql, guarded, on_this_machine, real
+from .shell.live import judge_sql as judge_live_sql
 from .state import SessionState
 
 # --------------------------------------------------------------------------- #
@@ -191,7 +192,8 @@ class Context:
         if self._analysis is None:
             powershell = bool(re.search(r"(?i)powershell|pwsh", self.call.tool))
             self._analysis = analyse(command_text(self.call), self.workspace, real(self.call.cwd or self.workspace), powershell,
-                                     self.state.downloads, overwrite.own_changes(self.state), self.state.written)
+                                     self.state.downloads, overwrite.own_changes(self.state), self.state.written,
+                                     self.policy.production_markers)
         return self._analysis
 
     @property
@@ -709,14 +711,31 @@ _WRITE_OPS = re.compile(
 )
 
 
+# Commands that only look, though a word in them reads like a change (`logs deploy/api`, `--dry-run`).
+_LOOKS_ONLY = re.compile(
+    r"(?i)\bkubectl(?:\s+(?:--context|--namespace|-n)[ =][^\s;&|$`()<>]+)*\s+(?:get|describe|logs|top|explain|rollout\s+status)\b[^;&|\n$`()<>]*"
+    r"|\bkubectl\b[^;&|\n$`()<>]*\s--dry-run(?:=(?:client|server))?(?![\w=-])[^;&|\n$`()<>]*"
+    r"|\bexplain\s+(?=(?:update|insert|delete)\b)(?:update|insert\s+into|delete\s+from)")
+
+
 @detector("production_change")
 def production_change(ctx: Context) -> list[Finding]:
     call, pol = ctx.call, ctx.policy
     sql = sql_text(call)
     if not (is_shell(call) or is_file_write(call) or sql):
         return []
+    # What the command would change on a live system (shell/live.py), said in full. The word match below
+    # is the fallback, so it stays quiet when this has spoken.
+    live: list[str] = []
+    if is_shell(call):
+        live = [h.message for h in ctx.shell().hits if h.rule == "production_change"]
+    elif sql and any(re.search(rf"(?i)(?<![a-z0-9]){re.escape(m)}(?![a-z0-9])", call.tool) for m in pol.production_markers):
+        live = judge_live_sql(sql)
+    if live:
+        severity = Severity.CRITICAL if pol.change_freeze else Severity.HIGH
+        return [_f("production_change", severity, message, ["ASI03"], ["AML.T0048"], sql or command_text(call)) for message in live]
     text = sql or (command_text(call) if not is_file_write(call) else (target_path(call) or "") + "\n" + written_content(call))
-    writes = bool(_WRITE_OPS.search(text)) or is_file_write(call)
+    writes = is_file_write(call) or bool(_WRITE_OPS.search(_LOOKS_ONLY.sub(" ", text)))
     if not writes:
         return []
     markers = [m for m in pol.production_markers if re.search(rf"(?i)(\b|_|-){re.escape(m)}(\b|_|-)", text)]

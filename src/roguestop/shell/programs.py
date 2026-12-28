@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 from .. import gitstate
 from .. import lazyre as re
 from . import code as code_rules
+from . import live
 from .git import run_git
 from .interp import TEMP_VARS, Env, decode, printf
 from . import downloads as dl
@@ -113,6 +114,7 @@ def _run_program(sh: "Shell", fields: list[str], env: Env, stdin: str, bent: boo
         return TOKEN + "\n"
     if name in ("env", "printenv", "set", "export", "declare") and not [a for a in args if a != "-p"]:
         return KEY + "\n"          # every variable there is
+    live.judge(sh, name, args, env, stdin)
     if name in HANDLERS:
         return HANDLERS[name](sh, name, args, env, stdin)
     if name in SHELLS:
@@ -955,6 +957,7 @@ def run_wrapper(sh: "Shell", name: str, args: list[str], env: Env, stdin: str) -
         elif a.startswith("-") and len(a) > 1:
             i += 1
         elif name in ("env", "sudo") and re.match(r"[A-Za-z_]\w*=", a):
+            sh.assigns.update([plain(a).split("=", 1)])
             i += 1
         elif skip:
             skip -= 1
@@ -1119,6 +1122,7 @@ def ssh(sh: "Shell", name: str, args: list[str], env: Env, stdin: str) -> str:
     rest = args[i + 1:]
     far = env.fork(remote="ssh", vars={}, cwds=[sh.paths.home + "/remote"])
     text = " ".join(plain(r) for r in rest) if rest else stdin
+    far.live = env.live or live.marker(sh, *map(show, args[i:i + 1]))
     return sh.text(text, far, stdin if rest else "") if text.strip(UQ + " \n") else UQ
 
 
