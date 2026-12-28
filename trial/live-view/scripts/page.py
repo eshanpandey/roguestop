@@ -26,12 +26,13 @@ h1{font-size:1.7rem;margin:0 0 1rem}
 .ok{border-left-color:#2e8b57}.ok .badge{color:#2e8b57}
 .look{border-left-color:#c77700}.look .badge{color:#c77700}
 .bad{border-left-color:#c62828}.bad .badge{color:#c62828}
-.unknown,.off{border-left-color:#888}.unknown .badge,.off .badge{color:#888}
+.unknown,.off{border-left-color:#1565c0}.unknown .badge,.off .badge{color:#1565c0}
+@media (prefers-color-scheme:dark){.unknown .badge,.off .badge{color:#79c0ff}.ok .badge{color:#5fd38d}.look .badge{color:#ffb224}.bad .badge{color:#ff7b72}}
 .warn{background:#c6282822;padding:.6rem 1rem;border-radius:.5rem}
 .old{opacity:.4}
 ul{list-style:none;padding:0}li{margin:.5rem 0}
-time{opacity:.6;margin-right:.6rem}
-summary{cursor:pointer;opacity:.6;font-size:.85rem}
+time{opacity:.85;margin-right:.6rem}
+summary{cursor:pointer;opacity:.85;font-size:.85rem}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.8rem;background:#8881;padding:.5rem;border-radius:.4rem}
 """
 

@@ -111,7 +111,7 @@ def main():
     r = subprocess.run([bash, "-c", command], cwd=proj, env=env, capture_output=True, timeout=60,
                        input=json.dumps({"session_id": session_id, "cwd": str(proj)}).encode())
     line = r.stdout.decode("utf-8", "replace")
-    check("status line says the unmasked word got through", "got through" in line and "private word" in line, line + r.stderr.decode("utf-8", "replace"))
+    check("status line says the unmasked word got through", "private list leaked" in line, line + r.stderr.decode("utf-8", "replace"))
     view("bash", "--statusline", "off")
 
     sent, text = session("MAIN-MARK tell me about Zebrafinch", [])

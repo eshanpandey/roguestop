@@ -23,7 +23,8 @@ import page, private_data, receipt, story
 from record import label
 from scan import scan
 
-B, R, Y, G, D, X = "\033[1m", "\033[31m", "\033[33m", "\033[32m", "\033[2m", "\033[0m"
+B, R, Y, G, D, X = "\033[1m", "\033[91m", "\033[93m", "\033[92m", "", "\033[0m"    # D: nothing is dimmed
+C = "\033[96m"                                            # "can't tell"
 
 def lines(path):
     try:
@@ -269,7 +270,7 @@ def model_of(path, events):
 def colours():
     if os.environ.get("NO_COLOR"):
         return {k: "" for k in ("b", "d", "x", story.OK, story.LOOK, story.BAD, story.UNKNOWN, story.OFF)}
-    return {"b": B, "d": D, "x": X, story.OK: G, story.LOOK: Y, story.BAD: R, story.UNKNOWN: D, story.OFF: D}
+    return {"b": B, "d": D, "x": X, story.OK: G, story.LOOK: Y, story.BAD: R, story.UNKNOWN: C, story.OFF: ""}
 
 def plain(model, project, w, h, details=False):
     """The three lights and the story, as terminal text."""
@@ -334,12 +335,21 @@ def write_page():
     return target
 
 def tint(line):
-    """Colours the mark at the start of each part. The words carry the meaning without it."""
+    """Colours each mark, and the words too when they need reading. The words carry the meaning without colour."""
+    if os.environ.get("NO_COLOR"):
+        return line
     c = colours()
-    by = {story.MARK[k]: c[k] for k in (story.OK, story.LOOK, story.BAD, story.UNKNOWN, story.OFF)}
+    by = {story.MARK[k]: c[k] for k in (story.OK, story.LOOK, story.BAD, story.UNKNOWN)}
     by["■"] = c[story.OK]
-    return "  ".join(by[p[0]] + p[0] + c["x"] + p[1:] if p[1:2] == " " and p[0] in by else p
-                     for p in line.split("  "))
+    plain_text = "\033[22m\033[97m"      # Claude Code draws this line grey unless told otherwise
+    out = []
+    for part in line.split("  "):
+        colour = by.get(part[:1]) if part[1:2] == " " else None
+        if colour and part[0] in "√■":
+            out.append(f"{colour}{part[0]}{X}{plain_text}{part[1:]}{X}")
+        else:
+            out.append(f"\033[22m{colour or plain_text}{part}{X}")
+    return "  ".join(out)
 
 def status_line(raw):
     """Claude Code runs this and shows what it prints under the prompt."""
@@ -362,7 +372,7 @@ def status_line(raw):
     events = log_events(path)
     if not events:
         here = d.get("cwd") or os.getcwd()
-        return print("live view: " + ("nothing recorded yet" if common.recording(here) else "not recording"))
+        return print("live view: " + ("no steps yet" if common.recording(here) else "not recording"))
     model, _ = model_of(path, events)
     width = int(os.environ.get("COLUMNS") or 80) - 4
     print(tint(story.status(model, width)))

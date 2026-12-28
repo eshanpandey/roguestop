@@ -383,6 +383,38 @@ def _words_of(command: str, powershell: bool) -> list[str]:
         return [w.strip("\"'") for w in re.split(r"[\s<>]+|([;|&()])", command) if w]
 
 
+# A `.roguestop` (or the view's folder) that is plainly under some other folder: a written-out path or the temp folder.
+_UNDER = re.compile(r"""(?i)(?<![^\s"'=(])((?:[a-z]:|%TEMP%|\$env:TEMP|\$\{?TMPDIR\}?)?[\\/](?:[^\s"'`;|&<>*?$%]*[\\/])?|(?![.~$%\\/-])(?:[^\s"'`;|&<>*?$%:~\\/]+[\\/])+)"""
+                    r"""(?:\.roguestop|\.claude[\\/]sharing-view)[\\/][^\s"'`;|&<>]*""")
+
+
+def without_elsewhere(command: str) -> str:
+    """The command with paths to copies of our files in other folders taken out, so they are not mistaken for the
+    real ones. Anything that could be the home folder (~, a variable, a bare or `..` path) is left in."""
+    home = os.path.realpath(Path.home())
+
+    def swap(m: re.Match[str]) -> str:
+        folder = m[1].replace("\\", "/")
+        if folder.startswith(("//", "/proc/")) or ".." in folder.split("/"):
+            return m[0]
+        folder = folder.rstrip("/") or "/"
+        if re.match(r"(?i)^(?:%TEMP%|\$env:TEMP|\$\{?TMPDIR)", folder):
+            return "elsewhere"
+        if not re.match(r"(?i)^(?:/|[a-z]:)", folder):          # relative: not if it ends at the home folder's name
+            return m[0] if folder.split("/")[-1].casefold() == os.path.basename(home).casefold() else "elsewhere"
+        if os.name == "nt":
+            folder = re.sub(r"(?i)^(?:/mnt)?/([a-z])(?=/|$)", r"\1:", folder)
+        try:
+            if os.path.samefile(folder, home):
+                return m[0]
+        except OSError:
+            pass
+        same = os.path.normcase(os.path.realpath(folder)).casefold() == os.path.normcase(home).casefold()
+        return m[0] if same else "elsewhere"
+
+    return _UNDER.sub(swap, command)
+
+
 class _Checker:
     def __init__(self, private: PrivateList, cwd: str) -> None:
         self.private, self.hits = private, {}
@@ -457,7 +489,7 @@ class _Checker:
         if len(command) > 5 * _MAX_COMMAND:               # mostly a long heredoc, or not worth parsing
             self.hit("unchecked")
             command = command[:5 * _MAX_COMMAND]
-        if re.search(r"(?i)\.roguestop\b[^\n]{0,80}private\.txt|private\.txt[^\n]{0,80}\.roguestop", command):
+        if re.search(r"(?i)\.roguestop\b[^\n]{0,80}private\.txt|private\.txt[^\n]{0,80}\.roguestop", without_elsewhere(command)):
             self.hit("private_list")
         bodies: list[str] = []
 

@@ -47,7 +47,34 @@ def is_fine(path, places):
 
 
 def name_of(path):
-    return ntpath.basename(tidy(path).rstrip("/")) or "a folder"
+    name = ntpath.basename(tidy(path).rstrip("/"))
+    name = "".join(c for c in name if c.isprintable())
+    return (name if len(name) <= 60 else name[:57] + "...") or "a folder"
+
+
+def located(path, joint="in"):
+    """"todo.txt in your Documents folder"."""
+    if path == "something on your private list":
+        return path
+    return f"{name_of(path)} {joint} {place_of(path)[0]}"
+
+
+def group(paths, joint="in"):
+    paths = list(paths)
+    out = ", ".join(located(p, joint) for p in paths[:3])
+    return out + (f", and {len(paths) - 3} more" if len(paths) > 3 else "")
+
+
+def count(made, changed, where=""):
+    """"1 project file was created." and "2 were changed.", or that neither happened."""
+    if not made and not changed:
+        return f"No {where}files were created or changed."
+    out = []
+    for n, word in ((made, "created"), (changed, "changed")):
+        if n:
+            noun = "" if out else f" {where}{'file' if n == 1 else 'files'}"
+            out.append(f"{n}{noun} {'was' if n == 1 else 'were'} {word}.")
+    return " ".join(out)
 
 
 def kind_of(path):
@@ -63,11 +90,10 @@ def place_of(path):
             return f"your {folder} folder", True
     if parts[0] == "~" and len(parts) == 2:
         return "your home folder", True
+    folder = name_of(parts[-2]) if len(parts) > 1 and parts[-2] not in ("", ".", "..", "~") else ""
+    if folder and not folder.endswith(":"):
+        return f"the {folder} folder", False
     return "another folder on this computer", False
-
-
-def a(noun):
-    return ("an " if noun[0] in "aeiou" else "a ") + noun
 
 
 def many(n, noun, plural=None):
@@ -85,6 +111,18 @@ def build(events, extra=(), problems=(), paused=False, list_state=None, places=N
     sent_by = {e["id"]: e for e in events if e["kind"] == "sent" and e.get("id")}
     hidden = {e.get("id"): e.get("count", 1) for e in events if e["kind"] == "kept" and e["how"] == "masked"}
     story, changed, far_read, far_named, far_changed = [], set(), {}, {}, {}
+    made, fresh = set(), {(e.get("id"), p) for e in events if e["kind"] == "new" for p in e.get("paths") or []}
+
+    def wrote(e, path, far):
+        """Notes one written file and says what happened to it: "created" or "changed"."""
+        new = (e.get("id"), path) in fresh
+        if far:
+            far_changed[path] = "created" if new else far_changed.get(path, "changed")
+        elif new:
+            made.add(path)
+        elif path not in made:
+            changed.add(path)
+        return "created" if new else "changed"
     deletes = unseen = stopped_files = stopped_prompts = leaked = partial = own = 0
     live, secrets = [], {}
 
@@ -149,11 +187,14 @@ def build(events, extra=(), problems=(), paused=False, list_state=None, places=N
                 continue
             if verb == "changed":
                 if e.get("ok"):
-                    far_changed.update({p: 1 for p in outside if not is_fine(p, places)})
-                    if not outside:
-                        changed.add(what)
-                    say(t, f"Claude changed {name_of(what)}" + (" outside this project." if outside else "."),
-                        detail, LOOK if outside else "")
+                    far = [p for p in outside if not is_fine(p, places)]
+                    for p in far:
+                        did = wrote(e, p, True)
+                    if far:
+                        say(t, f"Claude {did} {located(far[0])}.", detail, LOOK)
+                    else:
+                        did = wrote(e, what, False) if not outside else "changed"
+                        say(t, f"Claude {did} {name_of(what)}.", detail)
                 continue
             if verb == "read":
                 if outside:
@@ -163,7 +204,7 @@ def build(events, extra=(), problems=(), paused=False, list_state=None, places=N
                         say(t, "Claude read from a place you marked as fine, or its own notes.", detail)
                     else:
                         far_read[p] = went
-                        say(t, f"Claude read {a(kind_of(p))} from {place_of(p)[0]}.", detail, LOOK)
+                        say(t, f"Claude read {located(p, 'from')}.", detail, LOOK)
                 else:
                     say(t, f"Claude {'read ' + name_of(what) if tool == 'Read' else 'searched the project'}.", detail)
                 continue
@@ -182,11 +223,13 @@ def build(events, extra=(), problems=(), paused=False, list_state=None, places=N
                     own += 1
                 else:
                     far_read[p] = went
+            saved, saved_far = [], []
             for w in does.get("writes", []):
-                if w.get("outside") and not is_fine(w["path"], places):
-                    far_changed[w["path"]] = 1
-                elif not w.get("outside") and e.get("ok"):
-                    changed.add(w["path"])
+                if w.get("outside"):
+                    if not is_fine(w["path"], places):
+                        saved_far.append((wrote(e, w["path"], True), w["path"]))
+                elif e.get("ok"):
+                    saved.append((wrote(e, w["path"], False), w["path"]))
             said = False
             if does.get("deletes"):
                 deletes += does["deletes"]
@@ -198,10 +241,12 @@ def build(events, extra=(), problems=(), paused=False, list_state=None, places=N
                         "computer": "Claude connected to another computer.", "database": "Claude used a database.",
                         "system": "Claude changed something on a live system."}[does["live"]], detail, LOOK)
                 said = True
+            for did, p in saved_far:
+                say(t, f"Claude {did} {located(p)}.", detail, LOOK)
+                said = True
             warn = [p for p in far if not is_fine(p, places)]
             if warn:
-                say(t, f"Claude read {a(kind_of(warn[0]))} from {place_of(warn[0])[0]}."
-                    + (f" And {many(len(warn) - 1, 'other file')}." if len(warn) > 1 else ""), detail, LOOK)
+                say(t, f"Claude read {group(warn, 'from')}.", detail, LOOK)
                 said = True
             if far and not warn and not said and not does.get("unseen"):
                 say(t, "Claude read from a place you marked as fine, or its own notes.", detail)
@@ -211,7 +256,11 @@ def build(events, extra=(), problems=(), paused=False, list_state=None, places=N
                 if not said:
                     say(t, "Claude ran a program. What it did can't be seen from here.", detail, UNKNOWN)
             elif not said:
-                if does.get("writes"):
+                if saved:
+                    did, p = saved[0]
+                    more = f" and {many(len(saved) - 1, 'other file')}" if len(saved) > 1 else ""
+                    say(t, f"Claude {did} {name_of(p)}{more}.", detail)
+                elif does.get("writes"):
                     say(t, "Claude saved a file.", detail)
                 elif reads:
                     say(t, f"Claude read {name_of(reads[0]['path'])}" + (" and more." if len(reads) > 1 else "."), detail)
@@ -225,44 +274,35 @@ def build(events, extra=(), problems=(), paused=False, list_state=None, places=N
     def light(key, state, title, text, short):
         lights.append({"key": key, "state": state, "title": title, "text": text, "short": short})
 
-    changes = f"{many(len(changed), 'project file was', 'project files were')} changed." if changed else "No project files were changed."
+    changes = count(len(made), len(changed), "project ")
     hidden_work = (f"{many(unseen, 'program')} ran that this can't see inside." if unseen else
                    "Some steps were not recorded." if gaps else "")
     if deletes:
         light("files", BAD, "Something was deleted", f"{many(deletes, 'delete command')} ran. {changes}", "files deleted")
     elif far_changed:
-        light("files", BAD, "Claude changed something outside this project",
-              f"{many(len(far_changed), 'file')} outside this project.", "outside file changed")
+        did = " or ".join(sorted(set(far_changed.values()), reverse=True))
+        light("files", BAD, f"Claude {did} something outside this project", group(far_changed) + ".",
+              f"{did if ' ' not in did else 'wrote'} outside")
     elif cant:
-        light("files", UNKNOWN, "Can't tell if your files are all safe", f"No deletions seen. {hidden_work}",
-              "files: can't tell")
+        light("files", UNKNOWN, "Can't tell if anything was deleted", f"No deletions seen. {hidden_work}",
+              "can't tell: files")
     else:
-        light("files", OK, "Your files are safe", f"No deletions seen. {changes}", "files safe")
-
-    def group(paths):
-        by = {}
-        for p in paths:
-            key = (kind_of(p), place_of(p)[0])
-            by[key] = by.get(key, 0) + 1
-        return " ".join(f"{many(n, k)} from {w}." for (k, w), n in by.items())
+        light("files", OK, "No deletions seen", changes, "no deletions")
 
     extra_secret = f" It also saw {saw(secrets)}." if secrets else ""
     if far_read:
         personal = any(place_of(p)[1] for p in far_read)
         went = any(far_read.values())
-        kinds = {kind_of(p) for p in far_read}
-        noun = kinds.pop() if len(kinds) == 1 else "file"
         light("outside", LOOK, "Claude read something personal" if personal else "Claude read outside this project",
-              group(far_read) + ("" if went else " Nothing from it went to Claude.") + extra_secret,
-              f"read {many(len(far_read), ('personal ' if personal else 'outside ') + noun)}")
+              group(far_read) + "." + ("" if went else " Nothing from it went to Claude.") + extra_secret,
+              f"read {many(len(far_read), ('personal ' if personal else 'outside ') + 'file')}")
     elif far_named:
         light("outside", LOOK, "Claude may have opened something outside this project",
-              many(len(far_named), "place") + " outside this project was named in a command." + extra_secret,
-              "may have looked outside")
+              f"A command named {group(far_named)}." + extra_secret, "opened outside?")
     elif secrets:
-        light("outside", LOOK, "Claude saw a password or key", f"It saw {saw(secrets)}.", "saw a password or key")
+        light("outside", LOOK, "Claude saw a password or key", f"It saw {saw(secrets)}.", "saw a password")
     elif cant:
-        light("outside", UNKNOWN, "Can't tell what else Claude read", hidden_work, "reading: can't tell")
+        light("outside", UNKNOWN, "Can't tell what else Claude read", hidden_work, "can't tell: reads")
     else:
         light("outside", OK, "Nothing personal was opened", "Claude stayed inside this project." if not own else
               "Outside this project, only places you marked as fine or Claude's own notes.", "nothing personal")
@@ -277,18 +317,20 @@ def build(events, extra=(), problems=(), paused=False, list_state=None, places=N
     kept = stopped_files + stopped_prompts + len(hidden)
     if leaked:
         light("list", BAD, "Some of your private words reached Claude",
-              f"{many(leaked, 'time')} a word on your list went to Claude. " + " ".join(stopped),
-              f"{many(leaked, 'private word')} got through")
+              f"{many(leaked, 'time')} a word on your list went to Claude. " + " ".join(stopped), "private list leaked")
     elif list_state is None:
-        light("list", OFF, "You have no private list yet", "Make one to keep things away from Claude.", "no private list")
+        light("list", OFF, "You have no private list yet",
+              "A private list keeps things away from Claude. To make one, run: "
+              "python $HOME/.claude/sharing-view/view.py --list", "no private list")
     elif (cant or partial) and not kept:
         light("list", UNKNOWN, "Can't tell if your private list held",
-              hidden_work or "Some output was too large to check fully.", "private list: can't tell")
+              hidden_work or "Some output was too large to check fully.", "can't tell: list")
     else:
         text = " ".join(stopped) or "Nothing from your list was seen going to Claude."
         if (cant or partial) and kept:
             text += " Not everything could be checked."
-        light("list", UNKNOWN if (cant or partial) else OK, "Your private list held", text,
+        light("list", UNKNOWN if (cant or partial) else OK,
+              "Can't tell if your private list held everything" if (cant or partial) else "Your private list held", text,
               f"{kept} kept back" if kept else "list held")
 
     if live:
@@ -296,7 +338,7 @@ def build(events, extra=(), problems=(), paused=False, list_state=None, places=N
                  "computer": "Claude connected to another computer.", "database": "A database was used.",
                  "system": "A live system was changed.", "service": "A connected service may have been changed."}
         light("live", LOOK, "Something went beyond this computer", " ".join(dict.fromkeys(words[x] for x in live)),
-              "something went online")
+              "went online")
 
     attention = sum(l["state"] in (LOOK, BAD) for l in lights)
     if problems:
@@ -325,17 +367,20 @@ def clock(t):
     return time.strftime("%H:%M", time.localtime(t)) if t else "     "
 
 
+TINY = {BAD: "× warning", LOOK: "! look", UNKNOWN: "? unsure", OK: "√ ok", OFF: "- no list"}
+ORDER = (BAD, LOOK, UNKNOWN, OK, OFF)
+
+
 def status(model, width):
-    """One line for under Claude Code's prompt."""
+    """One line for under Claude Code's prompt, worst first, in the longest form that fits whole."""
     if model["problems"]:
-        return "× live view: recording problem"
-    parts = [f"{MARK[l['state']] if l['key'] != 'list' or l['state'] != OK or 'kept' not in l['short'] else '■'} "
-             f"{l['short']}" for l in model["lights"]]
-    if model["paused"]:
-        parts.insert(0, "paused")
-    line = "  ".join(parts)
-    if len(line) <= width:
-        return line
-    look = [p for p, l in zip(parts[-len(model["lights"]):], model["lights"]) if l["state"] in (LOOK, BAD)]
-    line = "  ".join(look) or model["headline"]
-    return line if len(line) <= width else line[: max(width - 1, 1)] + "…"
+        forms = ["× live view: recording problem", "× recording problem", "× problem"]
+    else:
+        lights = sorted(model["lights"], key=lambda l: ORDER.index(l["state"]))
+        parts = [f"{'■' if l['key'] == 'list' and l['state'] == OK and 'kept' in l['short'] else MARK[l['state']]} "
+                 f"{l['short']}" for l in lights]
+        flagged = [p for p, l in zip(parts, lights) if l["state"] in (BAD, LOOK, UNKNOWN)]
+        forms = ["  ".join(parts), "  ".join(flagged) or parts[0], (flagged or parts)[0], TINY[lights[0]["state"]]]
+        if model["paused"]:
+            forms = [f"paused  {f}" for f in forms] + ["paused"]
+    return next((f for f in forms if len(f) <= width), forms[-1][: max(width, 1)])

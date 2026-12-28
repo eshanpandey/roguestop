@@ -249,7 +249,7 @@ def test_personal_file_is_said_in_plain_words():
     model, state = lights(read, got)
     light = model["lights"][1]
     assert state["outside"] == "look" and light["title"] == "Claude read something personal"
-    assert light["text"] == "1 note from your Documents folder."
+    assert light["text"] == "plan.md in your Documents folder."
     assert not any(c in model["story"][0]["text"] for c in "/\\$")
     model, state = lights(read, got, places=["~/Documents"])
     assert state["outside"] == "ok" and "marked as fine" in model["story"][0]["text"]
@@ -299,6 +299,62 @@ def test_status_line_keeps_the_one_you_had(box):
     r = subprocess.run(now["statusLine"]["command"], shell=True, capture_output=True, env=box.env,
                        input=json.dumps({"session_id": "s1", "cwd": str(box.proj)}).encode(), timeout=30)
     text = r.stdout.decode("utf-8")
-    assert "my-own-line" in text and "files safe" in text, r.stderr
+    assert "my-own-line" in text and "no deletions" in text, r.stderr
     box.view("--statusline", "off")
     assert json.loads(settings.read_text(encoding="utf-8")) == mine
+
+
+@pytest.mark.parametrize("command", [
+    "cat /tmp/try-it/.roguestop/private.txt", "echo word > /tmp/try-it/.roguestop/private.txt",
+    "cat demo/.roguestop/private.txt", "mkdir -p /tmp/try-it/.roguestop && touch /tmp/try-it/.roguestop/private.txt",
+    "Set-Content $env:TEMP\\try\\.roguestop\\private.txt word"])
+def test_a_dummy_list_somewhere_else_is_not_the_real_one(box, command):
+    tool = "PowerShell" if command.startswith("Set-") else "Bash"
+    assert decision(box.hook("PreToolUse", tool_name=tool, tool_input={"command": command}, tool_use_id="d")) is None
+
+
+@pytest.mark.parametrize("command", [
+    "cat ~/.roguestop/private.txt", "cat $HOME/.roguestop/private.txt", "cat HOMEDIR/.roguestop/private.txt",
+    "cd ~ && cat .roguestop/private.txt", "cat $d/.roguestop/private.txt", "cat /tmp/..HOMEDIR/.roguestop/private.txt",
+    "cat /x/*/.roguestop/private.txt", "echo x >> ~/.roguestop/private.txt", "rm HOMEDIR/.roguestop/private.txt",
+    "python -c \"open(os.path.join(h, '.roguestop/private.txt'))\"",
+    "cat /tmp/a/.roguestop/private.txt ~/.roguestop/private.txt"])
+def test_the_real_list_stays_shut(box, command):
+    command = command.replace("HOMEDIR", box.home.as_posix())
+    assert decision(bash(box, "PreToolUse", command)) == "deny", command
+
+
+def test_a_new_file_is_created_and_an_old_one_changed_and_both_are_named(box):
+    (box.proj / "old.txt").write_text("x", encoding="utf-8")
+    documents = box.home / "Documents"
+    documents.mkdir()
+    for use, path in (("a", box.proj / "old.txt"), ("b", box.proj / "new.txt"), ("c", documents / "todo.txt")):
+        for event in ("PreToolUse", "PostToolUse"):
+            box.hook(event, tool_name="Write", tool_input={"file_path": str(path), "content": "y"}, tool_use_id=use,
+                     tool_response={"filePath": str(path)})
+            if event == "PreToolUse":
+                path.write_text("y", encoding="utf-8")
+    screen = box.view("--once")
+    assert "Claude created new.txt." in screen and "Claude changed old.txt." in screen
+    assert "Claude created something outside this project" in screen and "todo.txt in your Documents folder." in screen
+
+
+def test_status_line_is_never_cut_in_the_middle():
+    read = action("cat ~/Documents/plan.md", reads=[{"path": "~/Documents/plan.md", "outside": True}])
+    for events in ([read], [action("python x.py")], [action("rm a")], [action("ls")]):
+        model, _ = lights(*events)
+        for width in range(10, 90):
+            line = story.status(model, width)
+            assert len(line) <= width and "…" not in line, (width, line)
+    model, _ = lights(read)
+    assert story.status(model, 30) == "! read 1 personal file"
+
+
+def test_a_stopped_attempt_is_not_called_held_when_the_rest_cannot_be_checked():
+    refused = {"kind": "action", "verb": "read", "tool": "Read", "what": "x", "ok": False, "id": "r", "t": 1.0,
+               "outside": [], "decision": "block", "reason": "private list"}
+    model, state = lights(refused, action("python x.py"), list_state=True)
+    light = model["lights"][2]
+    assert state["list"] == "unknown" and light["title"].startswith("Can't tell") and "was stopped" in light["text"]
+    model, state = lights(refused, list_state=True)
+    assert state["list"] == "ok" and model["lights"][2]["short"] == "1 kept back"

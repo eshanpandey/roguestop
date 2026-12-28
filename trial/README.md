@@ -32,11 +32,11 @@ Then start a new Claude Code session, and reopen the view.
 
     python $HOME/.claude/sharing-view/view.py --statusline on     # off to remove
 
-    √ files safe  ! read 1 personal note  ■ 1 kept back
+    × created outside  ! read 1 personal file  ■ 1 kept back
 
 A plugin cannot add this line itself, so this command writes `statusLine` in `~/.claude/settings.json`. A status
 line you already had is kept and shows above it; `off` puts your setting back. On a narrow window only the parts
-that need a look are shown.
+that need a look are shown, the most serious first.
 
 **The full view, in a second terminal** opened in your project folder:
 
@@ -48,7 +48,7 @@ The page is one local file that reloads itself. It starts no server and loads no
 
 | Mark | Means |
 |---|---|
-| √ OK | nothing in the log says otherwise |
+| √ OK | nothing in the log says otherwise ("No deletions seen", not "your files are safe") |
 | ! LOOK | something personal or outside the project was read, or something went online |
 | × WARNING | something was deleted or changed outside the project, or a listed word reached Claude |
 | ? CAN'T TELL | a program ran that the view cannot see inside, or steps are missing |

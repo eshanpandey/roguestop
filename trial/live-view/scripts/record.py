@@ -61,16 +61,32 @@ def outside(tool, inp, cwd):
 
 def touches_our_settings(tool, inp, cwd):
     """The agent must not mark places as fine, pause recording or rewrite the log."""
+    from common import DIR
+    from private_data import without_elsewhere
     command = inp.get("command")
     if tool in COMMAND_TOOLS and isinstance(command, str):
         if re.search(r"view\.py[^\n;|&]*--(fine|pause|only|delete|mask|statusline)", command):
             return True
-        return bool(re.search(r"(always-fine\.txt|[\\/]sharing-view[\\/]|\.roguestop)", command)
+        return bool(re.search(r"(always-fine\.txt|[\\/]sharing-view[\\/]|\.roguestop)", without_elsewhere(command))
                     and verb_changes(tool, command))
     if verb_of(tool) != "changed":
         return False
-    p = str(inp.get("file_path") or inp.get("notebook_path") or "").replace("\\", "/").lower()
-    return p.endswith("/always-fine.txt") or "/.claude/sharing-view/" in p
+    p = str(inp.get("file_path") or inp.get("notebook_path") or "")
+    if not p:
+        return False
+    norm = lambda x: os.path.normcase(os.path.realpath(x))
+    p = norm(cmdparse.resolve(p, cwd))
+    fine = norm(os.path.join(os.path.expanduser("~"), ".roguestop", "always-fine.txt"))
+    return p == fine or p.startswith(norm(DIR) + os.sep)
+
+def new_files(tool, inp, cwd):
+    """The files this call would write that do not exist yet, so that they can be called created, not changed."""
+    paths = []
+    if verb_of(tool) == "changed":
+        paths = [target(tool, inp)]
+    elif tool in COMMAND_TOOLS and isinstance(inp.get("command"), str):
+        paths = [p for p in cmdparse.classify(tool, inp["command"])["writes"] if p != "a download"]
+    return [p for p in paths if p and not os.path.lexists(cmdparse.resolve(p, cwd))]
 
 def verb_changes(tool, command):
     does = cmdparse.classify(tool, command)
@@ -194,6 +210,9 @@ def handle(d):
                   "Only the user changes the live view's lists and log.")
             return 0
         found = private.hits(tool, inp, cwd)
+        fresh = [] if found.keys() & {"file", "private_list"} else new_files(tool, inp, cwd)
+        if fresh:
+            add(kind="new", id=use, paths=[clean(p) for p in fresh])
         for kind in ("file", "private_list"):
             if kind in found:
                 refused("private list", f"{tool}: something on your private list" + (f" (line {found[kind]})" if found[kind] else ""))
