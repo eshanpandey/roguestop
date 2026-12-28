@@ -26,11 +26,43 @@ It records in **every project** you open with Claude Code, until you pause or li
 
 Then start a new Claude Code session, and reopen the view.
 
-## Use (in a second terminal, opened in your project folder)
+## Use
 
-    python $HOME/.claude/sharing-view/view.py              # live view; Ctrl+C to close
-    python $HOME/.claude/sharing-view/view.py --receipt    # what the session did
-    python $HOME/.claude/sharing-view/view.py --list       # create your private list and show where it is
+**One line under Claude Code's prompt** (run once, then start a new session):
+
+    python $HOME/.claude/sharing-view/view.py --statusline on     # off to remove
+
+    √ files safe  ! read 1 personal note  ■ 1 kept back
+
+A plugin cannot add this line itself, so this command writes `statusLine` in `~/.claude/settings.json`. A status
+line you already had is kept and shows above it; `off` puts your setting back. On a narrow window only the parts
+that need a look are shown.
+
+**The full view, in a second terminal** opened in your project folder:
+
+    python $HOME/.claude/sharing-view/view.py              # three lights, then what happened; Ctrl+C to close
+    python $HOME/.claude/sharing-view/view.py --details    # with the exact commands and file names
+    python $HOME/.claude/sharing-view/view.py --page       # the same in your browser; leave it running
+
+The page is one local file that reloads itself. It starts no server and loads nothing from the network.
+
+| Mark | Means |
+|---|---|
+| √ OK | nothing in the log says otherwise |
+| ! LOOK | something personal or outside the project was read, or something went online |
+| × WARNING | something was deleted or changed outside the project, or a listed word reached Claude |
+| ? CAN'T TELL | a program ran that the view cannot see inside, or steps are missing |
+| ■ | something from your private list was kept back |
+
+Green means "not seen in the log", not proof. If a place is fine for Claude to read without a warning:
+
+    python $HOME/.claude/sharing-view/view.py --fine $HOME/Documents/recipes
+
+Claude Code's own memory notes, skills and plugins are already treated that way. The list is kept in
+`~/.roguestop/always-fine.txt`. Claude is refused if it tries to edit it or change the view's settings.
+
+Also: `--technical` (the earlier detailed view), `--receipt` (what the session did), `--list` (create your private
+list and show where it is).
 
 ## Pause it, or limit it to some projects
 
@@ -53,6 +85,8 @@ could reword it, so check your diffs if you turn it on.
 
 ## Uninstall
 
+If you added the status line, remove it first: `python $HOME/.claude/sharing-view/view.py --statusline off`
+
     claude plugin uninstall roguestop-live-view@roguestop-trial
     claude plugin marketplace remove roguestop-trial
 
@@ -67,8 +101,8 @@ use (`SHARING_VIEW_DAYS`), or now with `view.py --delete`. Claude Code's own tra
 
 ## If something breaks
 
-A hook that crashes or takes over 8 seconds lets the call go ahead, unchecked, and tells you. The view then shows
-**RECORDING PROBLEM**. It shows the same when the transcript has calls that the log does not.
+A hook that crashes or takes over 8 seconds lets the call go ahead, unchecked, and tells you. The view then says
+**Recording has a problem**. It says the same when the transcript has calls that the log does not.
 
 ## What gets past
 
@@ -76,7 +110,8 @@ A hook that crashes or takes over 8 seconds lets the call go ahead, unchecked, a
 - `!command` typed by you runs no hook. The live view shows it afterwards; nothing stops it.
 - `@file` is only stopped by blocking your prompt. For a second barrier add a `Read` deny rule in Claude Code.
 - `CLAUDE.md` and the git snapshot are sent when a session starts.
-- Marks (`●`) are pattern matches. Names and addresses you did not list are not detected.
+- Not tried in a real Windows Terminal or on a real PC: the screenshots are from Linux.
+- Marks are pattern matches. Names and addresses you did not list are not detected.
 - "What Claude said" is not its reasoning, and comes from a transcript format that Anthropic does not document.
 - Files read by commands, and paths outside the project, are worked out from the command text, so they are
   guesses. A script or program that opens a file does not show.

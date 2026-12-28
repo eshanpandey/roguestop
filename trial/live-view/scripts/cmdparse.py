@@ -160,3 +160,76 @@ def short(command):
             continue
         out.append(("" if not out else " | " if sep == "|" else f" {sep} " if sep in ("&&", "||", "&") else " ; ") + text)
     return "".join(out) or command.strip()
+
+QUIET = {"ls", "dir", "pwd", "echo", "printf", "cat", "head", "tail", "less", "more", "bat", "grep", "egrep", "fgrep",
+         "rg", "wc", "sort", "uniq", "cut", "nl", "which", "where", "type", "whoami", "date", "cd", "pushd", "popd",
+         "test", "[", "true", "false", "sleep", "stat", "file", "du", "df", "ps", "tree", "basename", "dirname",
+         "realpath", "readlink", "jq", "diff", "cmp", "mkdir", "touch", "get-childitem", "gci", "get-content", "gc",
+         "select-string", "sls", "get-location", "set-location", "sl", "test-path", "get-item", "measure-object",
+         "select-object", "where-object", "sort-object", "format-table", "format-list", "write-host",
+         "write-output", "out-string", "resolve-path", "join-path", "new-item", "import-csv", "tr", "uname",
+         "hostname", "id", "md5sum", "sha256sum", "xxd", "od", "strings", "base64", "tac"}
+DELETERS = {"rm", "rmdir", "unlink", "shred", "del", "erase", "rd", "remove-item", "ri", "clear-content"}
+DATABASES = {"psql", "mysql", "mongosh", "mongo", "redis-cli", "sqlcmd", "bq", "snowsql"}
+CLOUD = {"kubectl", "terraform", "aws", "gcloud", "az", "helm", "vercel", "netlify", "heroku", "fly", "flyctl", "gh"}
+LOOKS = re.compile(r"(?i)^(get|list|ls|describe|show|view|logs|status|plan|validate|version|diff|search)(-|$)")
+
+def classify(tool, command):
+    """What the command text says it does. {deletes, writes: [...], live, unseen}."""
+    out = {"deletes": 0, "writes": [], "live": None, "unseen": False}
+    if re.search(r"\$\(|(?<![\\])`" if tool != "PowerShell" else r"\$\(|\b(?:iex|invoke-expression)\b", command, re.I):
+        out["unseen"] = True
+    if len(command) > 20_000:
+        out["unseen"] = True
+    for program, args, redirect, _ in walk(tool, command, "."):
+        low = [a.lower() for a in args]
+        sub = next((a for a in low if not a.startswith("-")), "")
+        out["writes"] += [t for op, t in redirect if op.startswith(">") and not op.endswith("&")
+                          and t.lower() not in ("/dev/null", "$null", "nul")]
+        if program in DELETERS:
+            out["deletes"] += 1
+        elif program == "git":
+            if (sub == "clean" and not {"-n", "--dry-run"} & set(low)) or sub == "rm" or (sub == "reset" and "--hard" in low) \
+                    or sub == "restore" or (sub == "checkout" and ("--" in low or "." in low)):
+                out["deletes"] += 1
+            elif sub == "push":
+                out["live"] = "code"
+            elif sub not in ("status", "log", "diff", "show", "rev-parse", "ls-files", "blame", "grep", "add", "fetch") \
+                    and not (sub in ("branch", "tag", "remote") and len(low) == 1):
+                out["unseen"] = True
+        elif program == "find":
+            if "-delete" in low or any(a in DELETERS for a in low):
+                out["deletes"] += 1
+            elif {"-exec", "-execdir", "-ok"} & set(low):
+                out["unseen"] = True
+        elif program == "sed":
+            if any(a.startswith(("-i", "--in-place")) for a in args):
+                out["writes"] += [a for a in args if not a.startswith("-")][1:]
+        elif program in ("tee", "set-content", "add-content", "out-file"):
+            out["writes"] += [a for a in args if not a.startswith("-")][:1]
+        elif program in ("cp", "mv", "copy-item", "move-item", "copy", "move", "rename-item", "ren"):
+            out["writes"] += [a for a in args if not a.startswith("-")][-1:]
+        elif program in ("curl", "wget", "invoke-webrequest", "invoke-restmethod", "iwr", "irm"):
+            if any(re.match(r"-[a-zA-Z]*[XdFT]$|--(data|form|upload|request|post|json)|-(method|body|infile)$", a, re.I)
+                   for a in args):
+                out["live"] = "web"
+            elif any(re.match(r"-[a-zA-Z]*[oO]$|--(output|remote-name)|-outfile$", a) for a in args) or program == "wget":
+                out["writes"].append("a download")
+        elif program in ("ssh", "scp", "sftp", "rsync"):
+            out["live"], out["unseen"] = "computer", True
+        elif program in DATABASES:
+            out["live"], out["unseen"] = "database", True
+        elif program in CLOUD:
+            words = [a for a in low if not a.startswith("-")][:3]
+            if not any(LOOKS.match(w) for w in words):
+                out["live"] = "system"
+        elif program in ("npm", "docker", "twine", "cargo") and sub in ("publish", "push", "upload"):
+            out["live"] = "system"
+        elif program == "claude" and ("list" in low or {"--version", "--help"} & set(low)):
+            pass
+        elif args in (["--version"], ["--help"]):
+            pass
+        elif program not in QUIET:
+            out["unseen"] = True
+    out["writes"] = out["writes"][:20]
+    return out

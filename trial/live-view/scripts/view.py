@@ -1,6 +1,11 @@
 """Live view in a second terminal. Reads the local log and Claude Code's local transcript. Sends nothing.
 
-    python view.py              follow the latest session (of the folder you are in, if there is one)
+    python view.py              three lights and a plain story, updating (latest session, of this folder if any)
+    python view.py --details    the same, with the exact commands
+    python view.py --page       the same in your browser
+    python view.py --statusline on     one line under Claude Code's prompt (off to remove)
+    python view.py --fine FOLDER       reading here is fine, don't warn (--fine to list)
+    python view.py --technical  the detailed view
     python view.py --receipt    print the receipt for that session
     python view.py --list       create your private list if needed and show where it is
     python view.py --mask on    also hide listed words in tool output (off by default)
@@ -10,11 +15,11 @@
 
 Pausing and limiting stop the log only. Your private list is still checked.
 """
-import json, os, shutil, sys, textwrap, time
+import json, os, re, shutil, subprocess, sys, textwrap, time, webbrowser
 from datetime import datetime
 
 import common, private
-import private_data, receipt
+import page, private_data, receipt, story
 from record import label
 from scan import scan
 
@@ -249,6 +254,160 @@ def render(events, session, w, h):
     out += shown
     return "\n".join(out + [""] * max(0, h - len(out) - len(foot)) + foot)
 
+def model_of(path, events):
+    """The plain-words model of one session."""
+    session = events[-1].get("session", "")
+    extra, _, calls, succeeded, _ = from_transcript(transcript_of(events), session)
+    cwd = next((e["cwd"] for e in events if e["kind"] == "start"), "")
+    listed = private.load()
+    bad = problems(events, calls, succeeded, session)
+    bad += [f"Line {n} of your private list is ignored: {why}." for n, why in listed.problems[:3]]
+    model = story.build(events, extra, bad, not common.recording(cwd or os.getcwd()),
+                        True if listed.exists and (listed.paths or listed.words) else None)
+    return model, os.path.basename(cwd) or cwd
+
+def colours():
+    if os.environ.get("NO_COLOR"):
+        return {k: "" for k in ("b", "d", "x", story.OK, story.LOOK, story.BAD, story.UNKNOWN, story.OFF)}
+    return {"b": B, "d": D, "x": X, story.OK: G, story.LOOK: Y, story.BAD: R, story.UNKNOWN: D, story.OFF: D}
+
+def plain(model, project, w, h, details=False):
+    """The three lights and the story, as terminal text."""
+    c = colours()
+    def wrap(text, indent, first=None):
+        return textwrap.wrap(text, max(w, 24), initial_indent=" " * indent if first is None else first,
+                             subsequent_indent=" " * indent) or [""]
+    out = [f"{c['b']}{l}{c['x']}" for l in wrap(model["headline"], 0)]
+    out += [f"{c['d']}{l}{c['x']}" for l in wrap(project, 0)] if project else []
+    out += [f"{c[story.BAD]}{l}{c['x']}" for p in model["problems"] for l in wrap(p, 2, "× ")]
+    out.append("")
+    narrow = w < 56
+    for l in model["lights"]:
+        tag = f" {story.MARK[l['state']]}  {story.WORD[l['state']]:<11}"
+        indent = 4 if narrow else len(tag)
+        if narrow:
+            out.append(f"{c[l['state']]}{c['b']}{tag.rstrip()}{c['x']}")
+            out += [f"{c['b']}{x}{c['x']}" for x in wrap(l["title"], indent)]
+        else:
+            title = wrap(l["title"], indent, "")
+            out.append(f"{c[l['state']]}{c['b']}{tag}{c['x']}{c['b']}{title[0]}{c['x']}")
+            out += [f"{' ' * indent}{c['b']}{x.strip()}{c['x']}" for x in title[1:]]
+        out += wrap(l["text"], indent)
+        out.append("")
+    out.append(f"{c['b']}What happened, newest first{c['x']}")
+    body = []
+    for s in model["story"]:
+        times = f" ({s['n']} times)" if s["n"] > 1 else ""
+        block = wrap(s["text"] + times, 7, story.clock(s["t"]).ljust(5) + "  ")
+        if details:
+            for d in s["detail"]:
+                block += [f"{c['d']}{x}{c['x']}" for x in wrap(d, 9)]
+        body.append(block)
+    foot = [] if details else [f"{c['d']}{x}{c['x']}" for x in wrap("Exact commands: add --details.", 0)]
+    room = h - len(out) - len(foot) if h else 10 ** 9
+    for i, block in enumerate(body):
+        if len(block) > room - 1:
+            out.append(f"{c['d']}… {len(body) - i} older{c['x']}")
+            break
+        out += block
+        room -= len(block)
+    if not body:
+        out.append("Nothing yet.")
+    return "\n".join(out + foot)
+
+def write_page():
+    path = pick()
+    events = log_events(path) if path else []
+    if events:
+        model, project = model_of(path, events)
+    else:
+        model, project = {"headline": "Waiting for Claude Code", "problems": [], "lights": [], "story": []}, ""
+    target = os.path.join(common.DIR, "page.html")
+    with open(target + ".new", "w", encoding="utf-8") as f:
+        f.write(page.render(model, project))
+    for _ in range(5):      # Windows refuses while the browser is reading the old one
+        try:
+            os.replace(target + ".new", target)
+            break
+        except OSError:
+            time.sleep(0.2)
+    return target
+
+def tint(line):
+    """Colours the mark at the start of each part. The words carry the meaning without it."""
+    c = colours()
+    by = {story.MARK[k]: c[k] for k in (story.OK, story.LOOK, story.BAD, story.UNKNOWN, story.OFF)}
+    by["■"] = c[story.OK]
+    return "  ".join(by[p[0]] + p[0] + c["x"] + p[1:] if p[1:2] == " " and p[0] in by else p
+                     for p in line.split("  "))
+
+def status_line(raw):
+    """Claude Code runs this and shows what it prints under the prompt."""
+    try:
+        d = json.loads(raw or "{}")
+    except ValueError:
+        d = {}
+    before = common.statusline_before()
+    if before:
+        try:
+            shell = shutil.which("bash") if os.name == "nt" else None
+            args = [shell, "-c", before] if shell else before
+            r = subprocess.run(args, shell=not shell, input=raw, capture_output=True, encoding="utf-8",
+                               errors="replace", timeout=3)
+            if r.stdout.strip():
+                print(r.stdout.rstrip("\n"))
+        except (OSError, subprocess.SubprocessError):
+            pass
+    path = os.path.join(common.DIR, re.sub(r"[^\w\-]", "_", str(d.get("session_id", ""))) + ".jsonl")
+    events = log_events(path)
+    if not events:
+        here = d.get("cwd") or os.getcwd()
+        return print("live view: " + ("nothing recorded yet" if common.recording(here) else "not recording"))
+    model, _ = model_of(path, events)
+    width = int(os.environ.get("COLUMNS") or 80) - 4
+    print(tint(story.status(model, width)))
+
+def setup_statusline(on):
+    """Adds or removes our line in your Claude Code settings, keeping any status line you already had."""
+    path = os.path.join(os.path.expanduser("~"), ".claude", "settings.json")
+    try:
+        with open(path, encoding="utf-8-sig") as f:
+            settings = json.load(f)
+        if not isinstance(settings, dict):
+            raise ValueError
+    except FileNotFoundError:
+        settings = {}
+    except ValueError:
+        return print(f"Not changed: {path} is not valid JSON.")
+    now = settings.get("statusLine") or {}
+    had = str(now.get("command", ""))
+    ours = "--statusline" in had and (common.DIR.replace("\\", "/") + "/view.py" in had or "sharing-view/view.py" in had)
+    if on and not ours:
+        with open(common.BEFORE, "w", encoding="utf-8") as f:
+            json.dump(now, f)
+        quoted = lambda p: '"' + p.replace("\\", "/") + '"'
+        command = f"{quoted(sys.executable)} {quoted(os.path.join(common.DIR, 'view.py'))} --statusline"
+        settings["statusLine"] = dict(now, type="command", command=command)
+    elif not on and ours:
+        try:
+            with open(common.BEFORE, encoding="utf-8") as f:
+                old = json.load(f)
+        except (OSError, ValueError):
+            old = {}
+        if old:
+            settings["statusLine"] = old
+        else:
+            settings.pop("statusLine", None)
+        if os.path.exists(common.BEFORE):
+            os.remove(common.BEFORE)
+    else:
+        return print("Nothing to change.")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".new", "w", encoding="utf-8") as f:
+        json.dump(settings, f, indent=2)
+    os.replace(path + ".new", path)
+    print("Status line added. Any status line you had still shows above it." if on else "Status line removed.")
+
 def log_events(path):
     return [e for e in lines(path) if e.get("kind") and isinstance(e.get("t"), (int, float))]
 
@@ -277,9 +436,32 @@ def main(argv):
     for s in (sys.stdout, sys.stderr):
         s.reconfigure(encoding="utf-8", errors="replace")
     os.makedirs(common.DIR, mode=0o700, exist_ok=True)
+    if argv == ["--statusline"]:
+        return status_line(sys.stdin.buffer.read().decode("utf-8", errors="replace"))
     common.prune()
+    if "--statusline" in argv:
+        return setup_statusline(argv[argv.index("--statusline") + 1:][:1] != ["off"])
+    if "--fine" in argv:
+        more = argv[argv.index("--fine") + 1:]
+        if more:
+            place = os.path.abspath(os.path.expanduser(more[0]))
+            story.fine_file().parent.mkdir(parents=True, exist_ok=True)
+            with open(story.fine_file(), "a", encoding="utf-8") as f:
+                f.write(place + "\n")
+        return print("\n".join(["Fine to read without a warning:", "  Claude's own notes and setup"]
+                               + ["  " + p for p in story.fine_places()] + [f"Edit the list: {story.fine_file()}"]))
+    if "--page" in argv:
+        target = write_page()
+        print(f"Your page: {target}\nKeep this running so the page stays up to date. Ctrl+C to stop.")
+        if "--once" in argv:
+            return
+        webbrowser.open(__import__("pathlib").Path(target).as_uri())
+        while True:
+            private._cache = None
+            write_page()
+            time.sleep(3)
     if "--delete" in argv:
-        for p in common.logs() + [common.ERRORS]:
+        for p in common.logs() + [common.ERRORS, os.path.join(common.DIR, "page.html")]:
             if os.path.exists(p):
                 os.remove(p)
         return print("Deleted every stored log.")
@@ -321,7 +503,7 @@ def main(argv):
         events = log_events(path) if path else []
         stamp = []
         for p in (path, transcript_of(events), common.ERRORS, str(private_data.list_path()), common.MASK_FLAG,
-                  common.PAUSE_FLAG, common.ONLY):
+                  common.PAUSE_FLAG, common.ONLY, str(story.fine_file())):
             try:
                 stamp.append((p, os.stat(p).st_mtime_ns, os.stat(p).st_size))
             except (OSError, TypeError):
@@ -329,8 +511,13 @@ def main(argv):
         if (stamp, size_) != last:
             last = (stamp, size_)
             private._cache = None
-            body = render(events, events[-1].get("session", ""), size_[0], size_[1] - 1) if events else \
-                "Waiting. Start Claude Code with the plugin installed, in another terminal."
+            if not events:
+                body = "Waiting. Start Claude Code with the plugin installed, in another terminal."
+            elif "--technical" in argv:
+                body = render(events, events[-1].get("session", ""), size_[0], size_[1] - 1)
+            else:
+                model, project = model_of(path, events)
+                body = plain(model, project, size_[0], 0 if "--once" in argv else size_[1] - 1, "--details" in argv)
             sys.stdout.write("\033[H\033[2J\033[3J" + body)
             sys.stdout.flush()
         if "--once" in argv:

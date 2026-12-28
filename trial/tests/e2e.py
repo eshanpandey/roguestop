@@ -93,9 +93,25 @@ def main():
 
     for shell in (["bash", "powershell"] if WINDOWS else ["bash"]):
         screen = view(shell, "--once")
-        check(f"view from {shell}", "no recording problems" in screen and "PROBLEM" not in screen and "WHAT HAPPENED" in screen, screen)
+        check(f"view from {shell}", "What happened" in screen and "problem" not in screen, screen)
+        screen = view(shell, "--technical", "--once")
+        check(f"detailed view from {shell}", "no recording problems" in screen, screen)
         receipt = view(shell, "--receipt")
         check(f"receipt from {shell}", "SESSION RECEIPT" in receipt and "PROBLEM" not in receipt, receipt)
+
+    view("bash", "--page", "--once")
+    page = log_dir / "page.html"
+    check("page written", page.exists() and "What happened" in page.read_text(encoding="utf-8"))
+
+    view("bash", "--statusline", "on")
+    command = json.loads((home / ".claude" / "settings.json").read_text(encoding="utf-8"))["statusLine"]["command"]
+    bash = os.environ.get("GIT_BASH") or ("C:/Program Files/Git/bin/bash.exe" if WINDOWS else "bash")
+    session_id = json.loads(log().splitlines()[0])["session"]
+    r = subprocess.run([bash, "-c", command], cwd=proj, env=env, capture_output=True, timeout=60,
+                       input=json.dumps({"session_id": session_id, "cwd": str(proj)}).encode())
+    line = r.stdout.decode("utf-8", "replace")
+    check("status line says the unmasked word got through", "private word got through" in line, line + r.stderr.decode("utf-8", "replace"))
+    view("bash", "--statusline", "off")
 
     sent, text = session("MAIN-MARK tell me about Zebrafinch", [])
     check("prompt with a listed word is not sent", "tell me about" not in sent, text[-800:])

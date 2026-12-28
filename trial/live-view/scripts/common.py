@@ -1,11 +1,12 @@
 """Where things live, and how long the log is kept."""
-import glob, os, time
+import glob, json, os, time
 
 DIR = os.environ.get("SHARING_VIEW_DIR") or os.path.join(os.path.expanduser("~"), ".claude", "sharing-view")
 ERRORS = os.path.join(DIR, "errors.log")
 MASK_FLAG = os.path.join(DIR, "mask-on")
 PAUSE_FLAG = os.path.join(DIR, "paused")
 ONLY = os.path.join(DIR, "only-folders.txt")
+BEFORE = os.path.join(DIR, "statusline-before.json")
 MARKER = "[HIDDEN-BY-" + "LIVE-VIEW]"   # split so that editing this file is not refused
 
 def days():
@@ -20,7 +21,7 @@ def logs():
 def prune():
     """Delete session logs not written to for `days()` days."""
     old = time.time() - days() * 86400
-    for p in logs() + [ERRORS]:
+    for p in logs() + [ERRORS, os.path.join(DIR, "page.html")]:
         try:
             if os.path.getmtime(p) < old:
                 os.remove(p)
@@ -42,3 +43,11 @@ def recording(cwd):
     folders = only_folders()
     return not folders or any(norm(cwd) == norm(f) or norm(cwd).startswith(norm(f).rstrip(os.sep) + os.sep)
                               for f in folders)
+
+def statusline_before():
+    """The status line command you had before ours, or ""."""
+    try:
+        with open(BEFORE, encoding="utf-8") as f:
+            return str(json.load(f).get("command") or "")
+    except (OSError, ValueError, AttributeError):
+        return ""

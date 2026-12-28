@@ -59,6 +59,23 @@ def outside(tool, inp, cwd):
         hits += [(p, True) for p in dict.fromkeys(named) if is_outside(p, cwd)]
     return hits[:20]
 
+def touches_our_settings(tool, inp, cwd):
+    """The agent must not mark places as fine, pause recording or rewrite the log."""
+    command = inp.get("command")
+    if tool in COMMAND_TOOLS and isinstance(command, str):
+        if re.search(r"view\.py[^\n;|&]*--(fine|pause|only|delete|mask|statusline)", command):
+            return True
+        return bool(re.search(r"(always-fine\.txt|[\\/]sharing-view[\\/]|\.roguestop)", command)
+                    and verb_changes(tool, command))
+    if verb_of(tool) != "changed":
+        return False
+    p = str(inp.get("file_path") or inp.get("notebook_path") or "").replace("\\", "/").lower()
+    return p.endswith("/always-fine.txt") or "/.claude/sharing-view/" in p
+
+def verb_changes(tool, command):
+    does = cmdparse.classify(tool, command)
+    return bool(does["deletes"] or does["writes"])
+
 def label(tool, inp):
     if isinstance(inp.get("command"), str):
         return "$ " + " ".join(cmdparse.short(inp["command"][:4000]).split())
@@ -171,6 +188,11 @@ def handle(d):
             reply(ev, permissionDecision="deny", permissionDecisionReason=
                   "This contains a placeholder that stands for hidden text. Writing it would damage the file. Leave that text as it is.")
             return 0
+        if touches_our_settings(tool, inp, cwd):
+            refused("changes the live view's own settings", clean(target(tool, inp)))
+            reply(ev, permissionDecision="deny", permissionDecisionReason=
+                  "Only the user changes the live view's lists and log.")
+            return 0
         found = private.hits(tool, inp, cwd)
         for kind in ("file", "private_list"):
             if kind in found:
@@ -206,7 +228,12 @@ def handle(d):
         for p in cmdparse.reads(tool, inp["command"], cwd):
             read.append({"path": "something on your private list" if hidden(p, cwd) else clean(p),
                          "outside": is_outside(p, cwd)})
-    add(kind="action", verb=verb_of(tool), tool=tool, what=name, ok=not failed, id=use, outside=out, reads=read)
+    does = {}
+    if tool in COMMAND_TOOLS and isinstance(inp.get("command"), str):
+        does = cmdparse.classify(tool, inp["command"])
+        does["writes"] = [{"path": clean(p), "outside": p != "a download" and is_outside(p, cwd)} for p in does["writes"]]
+    add(kind="action", verb=verb_of(tool), tool=tool, what=name, ok=not failed, id=use, outside=out, reads=read,
+        does=does)
     if text:
         sent("tool", what, text, id=use)
     return 0

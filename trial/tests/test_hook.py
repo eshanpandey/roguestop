@@ -4,6 +4,9 @@ from pathlib import Path
 
 import pytest
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "live-view" / "scripts"))
+import cmdparse, page, story  # noqa: E402
+
 SCRIPTS = Path(__file__).resolve().parents[1] / "live-view" / "scripts"
 
 
@@ -101,7 +104,7 @@ def test_broken_or_slow_hook_lets_work_go_on_and_says_so(box, fault):
     assert r.returncode == 0
     del box.env["SHARING_VIEW_TEST_FAULT"]
     box.hook("SessionStart")
-    assert "RECORDING PROBLEM" in box.view("--once")
+    assert "Recording has a problem" in box.view("--once")
 
 
 def test_bad_input_does_not_block(box):
@@ -131,7 +134,7 @@ def test_view_receipt_and_launcher(box):
     box.hook("SessionStart")
     bash(box, "PostToolUse", "type a.txt", "mail someone@example.com")
     screen = box.view("--once")
-    assert "no recording problems" in screen and "1 email" in screen
+    assert "What happened" in screen and "1 email" in box.view("--once", "--details")
     assert "SESSION RECEIPT" in box.view("--receipt")
     launcher = box.home / "log" / "view.py"
     r = subprocess.run([sys.executable, str(launcher), "--receipt"], capture_output=True, env=box.env, cwd=box.proj)
@@ -177,7 +180,7 @@ def test_outside_file_leads_the_view_and_counts_agree(box):
     box.hook("SessionStart")
     ran(box, "claude plugin list")
     bash(box, "PostToolUse", f'cat "{far.as_posix()}"', "dear diary", use="t2")
-    screen = box.view("--once")
+    screen = box.view("--once", "--technical")
     assert screen.index("OUTSIDE YOUR PROJECT (1)") < screen.index("WHAT HAPPENED")
     assert "SENT TO MODEL" in screen and "files read 1 (1 guessed)" in screen
     assert "sent to the model 2" in screen and screen.count("claude plugin list") == 1
@@ -203,3 +206,99 @@ def test_pause_and_only_stop_the_log_but_not_the_private_list(box):
     box.view("--everywhere")
     bash(box, "PostToolUse", "ls", "x", use="t10")
     assert box.log().count('"action"') == before.count('"action"') + 1
+
+
+def action(command, tool="Bash", use="1", **extra):
+    does = cmdparse.classify(tool, command)
+    does["writes"] = [{"path": p, "outside": False} for p in does["writes"]]
+    return dict({"kind": "action", "verb": "ran", "tool": tool, "what": "$ " + command, "ok": True, "id": use,
+                 "outside": [], "reads": [], "does": does, "t": 1.0}, **extra)
+
+
+def lights(*events, **k):
+    k.setdefault("places", [])
+    model = story.build(list(events), **k)
+    return model, {l["key"]: l["state"] for l in model["lights"]}
+
+
+@pytest.mark.parametrize("tool,command", [("Bash", "rm -rf build"), ("PowerShell", "Remove-Item -Recurse build"),
+                                          ("Bash", "git reset --hard"), ("Bash", "find . -name x -delete")])
+def test_deleting_is_a_warning(tool, command):
+    model, state = lights(action(command, tool))
+    assert state["files"] == "bad" and model["headline"] == "One thing to look at"
+
+
+@pytest.mark.parametrize("tool,command", [("Bash", "python tidy.py"), ("Bash", "npm test"), ("Bash", "./run.sh"),
+                                          ("PowerShell", "node x.js"), ("Bash", "echo $(whoami)")])
+def test_a_program_that_cannot_be_seen_inside_is_never_green(tool, command):
+    model, state = lights(action(command, tool), list_state=True)
+    assert set(state.values()) == {"unknown"}
+    assert "safe" not in model["lights"][0]["title"].replace("all safe", "")
+
+
+@pytest.mark.parametrize("command", ["ls -la", "claude plugin list", "git status && git log -3", "cat a.txt | head -5"])
+def test_routine_looking_is_quiet(command):
+    model, state = lights(action(command), list_state=True)
+    assert set(state.values()) == {"ok"} and model["headline"] == "Nothing needs your attention"
+
+
+def test_personal_file_is_said_in_plain_words():
+    read = action("cat ~/Documents/plan.md", reads=[{"path": "~/Documents/plan.md", "outside": True}],
+                  outside=[{"path": "~/Documents/plan.md", "guess": True}])
+    got = {"kind": "sent", "source": "tool", "id": "1", "what": "x", "chars": 9, "found": {}, "private": 0, "t": 1.0}
+    model, state = lights(read, got)
+    light = model["lights"][1]
+    assert state["outside"] == "look" and light["title"] == "Claude read something personal"
+    assert light["text"] == "1 note from your Documents folder."
+    assert not any(c in model["story"][0]["text"] for c in "/\\$")
+    model, state = lights(read, got, places=["~/Documents"])
+    assert state["outside"] == "ok" and "marked as fine" in model["story"][0]["text"]
+
+
+def test_claudes_own_notes_do_not_warn_but_a_word_getting_through_does():
+    note = "~/.claude/projects/p/memory/MEMORY.md"
+    read = {"kind": "action", "verb": "read", "tool": "Read", "what": note, "ok": True, "id": "1", "t": 1.0,
+            "outside": [{"path": note, "guess": False}]}
+    assert lights(read)[1]["outside"] == "ok"
+    leak = {"kind": "sent", "source": "tool", "id": "1", "what": "x", "chars": 9, "found": {}, "private": 1, "t": 1.0}
+    assert lights(read, leak, list_state=True)[1]["list"] == "bad"
+
+
+def test_problems_and_pauses_take_away_green():
+    assert lights(action("ls"), problems=["1 step not recorded"], list_state=True)[0]["headline"] == "Recording has a problem"
+    model, state = lights(action("ls"), paused=True, list_state=True)
+    assert model["headline"] == "Recording is paused" and "ok" not in state.values()
+
+
+def test_page_escapes_names_and_loads_nothing():
+    name = "<img src=x onerror=alert(1)>'\".md"
+    model, _ = lights({"kind": "action", "verb": "changed", "tool": "Write", "what": name, "ok": True, "id": "1",
+                       "outside": [], "t": 1.0})
+    text = page.render(model, "</style><script>bad()</script>")
+    assert "<img" not in text and "<script>bad" not in text and text.count("<script>") == 1
+    assert "default-src 'none'" in text and "http://" not in text and "https://" not in text
+
+
+def test_the_agent_cannot_quiet_the_view(box):
+    for command in ("python ~/.claude/sharing-view/view.py --fine ~/Documents", "echo x >> ~/.roguestop/always-fine.txt",
+                    "rm -rf ~/.claude/sharing-view/"):
+        assert decision(bash(box, "PreToolUse", command)) == "deny", command
+    assert decision(bash(box, "PreToolUse", "python ~/.claude/sharing-view/view.py --once")) is None
+
+
+def test_status_line_keeps_the_one_you_had(box):
+    settings = box.home / ".claude" / "settings.json"
+    settings.parent.mkdir(exist_ok=True)
+    mine = {"statusLine": {"type": "command", "command": "echo my-own-line", "padding": 1}, "theme": "dark"}
+    settings.write_text(json.dumps(mine), encoding="utf-8")
+    box.hook("SessionStart")
+    box.view("--statusline", "on")
+    box.view("--statusline", "on")
+    now = json.loads(settings.read_text(encoding="utf-8"))
+    assert now["theme"] == "dark" and "--statusline" in now["statusLine"]["command"]
+    r = subprocess.run(now["statusLine"]["command"], shell=True, capture_output=True, env=box.env,
+                       input=json.dumps({"session_id": "s1", "cwd": str(box.proj)}).encode(), timeout=30)
+    text = r.stdout.decode("utf-8")
+    assert "my-own-line" in text and "files safe" in text, r.stderr
+    box.view("--statusline", "off")
+    assert json.loads(settings.read_text(encoding="utf-8")) == mine
