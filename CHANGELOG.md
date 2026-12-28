@@ -12,6 +12,7 @@
 
 ### Changed
 
+* In Claude Code, questions and refusals are in plain words: what is about to happen, whether it can be undone, and what Yes or No does. Rule names and severities are still in the log. What gets stopped is unchanged.
 * These now run without a question: `git branch -d`, clearing a package manager's download cache, and `git restore <file>` when only the agent's own edits are lost.
 * The question now says that answering Yes runs the call once, and a refusal shows how to allow it.
 * Reading a web response in PowerShell to show its text is no longer treated as running it.

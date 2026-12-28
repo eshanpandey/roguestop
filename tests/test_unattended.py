@@ -103,15 +103,15 @@ def hook_reason(command, project):
     return out["hookSpecificOutput"]
 
 
-def test_the_refusal_is_one_sentence_with_no_way_round(project, monkeypatch):
-    assert "roguestop" in hook_reason(ASKS, project)["permissionDecisionReason"].split("RogueStop: ", 1)[1]
+def test_the_refusal_says_what_and_offers_no_way_round(project, monkeypatch):
+    assert "roguestop allow" in hook_reason(ASKS, project)["permissionDecisionReason"]
     monkeypatch.setenv("ROGUESTOP_UNATTENDED", "1")
     out = hook_reason(ASKS, project)
     assert out["permissionDecision"] == "deny"
     reason = out["permissionDecisionReason"]
     assert "nobody is there to approve it" in reason and "safer way" in reason
     for hint in ("allow", "policy", "UNATTENDED", "unattended", "terminal"):
-        assert hint not in reason.split("RogueStop: ", 1)[1].split(") and nobody", 1)[1]
+        assert hint not in reason.split("RogueStop stopped this: ", 1)[1]
     assert "roguestop allow" not in reason
 
 
