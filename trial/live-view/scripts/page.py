@@ -79,13 +79,12 @@ def settings(c):
     e = lambda s: html.escape(str(s), quote=True)
     out = []
     for title, key, add, remove, help_ in (
-            ("Kept private from Claude", "private", "keep", "unkeep", "Claude is refused when it tries to open these."),
+            ("Kept private from Claude", "private", "keep", "unkeep", "Claude is refused when it tries to open these files. A word or phrase here also blocks "
+             "any message from you that contains it."),
             ("Always fine to read", "fine", "fine", "unfine", "Reading these does not raise a warning.")):
         out.append(f"<h2>{title}</h2><p class='help'>{help_}</p><ul class='list'>")
         out += [f"<li><span>{e(p)}</span>{button(c, remove, 'Remove', p)}</li>" for p in c[key]]
-        if key == "private" and c["words"]:
-            out.append(f"<li><span>and {c['words']} word(s) or phrase(s), kept in your list file</span></li>")
-        if not c[key] and not (key == "private" and c["words"]):
+        if not c[key]:
             out.append("<li><span>Nothing yet.</span></li>")
         hint = "A file name, a word, or a full path" if key == "private" else "Full path of a folder or file"
         box = f"<input type='text' name='path' placeholder='{hint}' aria-label='{hint}'>"

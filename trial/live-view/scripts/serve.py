@@ -78,7 +78,8 @@ def describe(line, folder):
     if is_path:
         return (f"Added, but \u201c{line}\u201d matches no file or folder I found, so it protects nothing right now. "
                 "Check the spelling.")
-    said = f"Added \u201c{line}\u201d as a word: your messages that use it are not sent to Claude. "
+    said = (f"Added \u201c{line}\u201d as a word. Any message from you that contains it will now be blocked, not sent "
+            "to Claude. To undo that, press Remove next to it under \u201cKept private from Claude\u201d. ")
     if asked:
         return said + (f"Claude has to ask you before opening {some(asked)}. To refuse that outright, "
                        "add the file\u2019s full name.")
@@ -148,11 +149,10 @@ def line_is_on():
 
 def controls(token):
     """What the page needs to draw its buttons."""
-    listed = private_data.load()
     lines = read_lines(str(private_data.list_path()))
-    paths = [lines[e.line - 1] for e in listed.paths if 0 < e.line <= len(lines)]
+    entries = [l for l in lines if l.strip() and not l.strip().startswith("#")]   # words too: each needs a Remove
     line_on = line_is_on()
-    return {"token": token, "private": paths, "words": len(listed.words), "fine": story.fine_places(),
+    return {"token": token, "private": entries, "fine": story.fine_places(),
             "line": line_on, "ask_line": not line_on and not os.path.exists(os.path.join(common.DIR, "no_line")),
             "intro": not os.path.exists(os.path.join(common.DIR, "seen")),
             "off": os.path.exists(common.OFF_FLAG)}

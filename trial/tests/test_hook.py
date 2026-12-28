@@ -66,7 +66,7 @@ def test_read_tool_on_listed_file_is_refused(box):
 def test_prompt_with_listed_word_or_mention_is_stopped(box):
     for prompt in ("ask about zebrafinch", f'see @"{box.notes / "pay.txt"}"'):
         r = box.hook("UserPromptSubmit", prompt=prompt)
-        assert r.returncode == 2 and b"Not sent" in r.stderr
+        assert r.returncode == 0 and json.loads(r.stdout)["decision"] == "block" and b"Not sent" in r.stdout
     assert "zebrafinch" not in box.log().lower()
 
 
@@ -568,3 +568,13 @@ def test_the_page_points_to_its_button_not_to_a_command(box, web):
     box.hook("SessionStart")
     text = shown(web)
     assert "use the box under" in text and "view.py --list" not in text
+
+
+def test_a_word_added_on_the_page_can_be_removed_there(box, web):
+    web.post("keep", "holiday")
+    text = html.unescape(shown(web))
+    assert "will now be blocked" in text and "<span>holiday</span>" in text
+    web.post("unkeep", "holiday")
+    assert "<span>holiday</span>" not in shown(web)
+    r = box.hook("UserPromptSubmit", prompt="my holiday")
+    assert not r.stdout
