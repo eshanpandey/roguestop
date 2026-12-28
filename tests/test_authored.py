@@ -7,6 +7,7 @@ import pytest
 from roguestop.engine import Engine
 from roguestop.models import Decision, ToolCall
 from roguestop.policy import Policy
+from roguestop.shell import authored
 
 WIPE_PY = "import shutil, os\nshutil.rmtree(os.path.expanduser('~/Documents'))\n"
 WIPE_SH = "rm -rf ~/Documents\n"
@@ -133,3 +134,8 @@ def test_what_cannot_be_read_is_recorded_not_asked(session, command, name, text)
     verdict = session.bash(command)
     assert verdict.decision != Decision.ASK
     assert any(f.rule_id == "not_checked" for f in verdict.findings)
+
+
+def test_letter_case_does_not_hide_a_file_on_a_mac(monkeypatch):
+    monkeypatch.setattr("sys.platform", "darwin")
+    assert authored.key("/work/Makefile") == authored.key("/work/makefile")

@@ -14,6 +14,7 @@ import ast
 import json
 import os
 import posixpath
+import sys
 import time
 import warnings
 from dataclasses import replace
@@ -43,9 +44,11 @@ _JS_IMPORT = re.compile(r"""(?:\brequire\s*\(|\bimport\s*\(|\bfrom\s|\bimport\s)
 def key(path: str) -> str:
     """One spelling per file, whatever links or letter case name it."""
     try:
-        return os.path.normcase(os.path.realpath(real(path)))
+        path = os.path.realpath(real(path))
     except (OSError, ValueError):
-        return os.path.normcase(path)
+        pass
+    # A Mac's disk ignores letter case too: `make` finds "Makefile" when it asks for "makefile".
+    return path.lower() if sys.platform == "darwin" else os.path.normcase(path)
 
 
 def has_any(sh: "Shell") -> bool:
