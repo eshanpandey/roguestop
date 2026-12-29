@@ -14,7 +14,7 @@ import shlex
 import sys
 from dataclasses import dataclass
 from typing import Callable
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 from . import lazyre as re
 from . import overwrite
@@ -78,27 +78,6 @@ def is_file_write(call: ToolCall) -> bool:
 
 def is_file_read(call: ToolCall) -> bool:
     return bool(_FILE_READ.search(call.tool)) and not is_file_write(call)
-
-
-# Prose that nothing runs. Not .md files an agent reads as its own instructions, and not .mdx, which holds code.
-_PROSE = (".md", ".rst", ".adoc")
-_AGENT_FILES = {"claude.md", "claude.local.md", "agents.md", "agents.override.md", "gemini.md", "skill.md", "copilot-instructions.md"}
-_AGENT_FOLDERS = {".claude", ".codex", ".cursor", ".gemini", ".github", ".agents", "agents", "commands", "skills", "prompts", "rules"}
-
-
-def writes_only_prose(call: ToolCall) -> bool:
-    """The agent's own file tool is writing a document, and nothing else."""
-    if not is_file_write(call) or is_shell(call) or sql_text(call) or call.tool.startswith("mcp__"):
-        return False
-    paths = changed_paths(call)
-    for path in paths:
-        full = os.path.join(call.cwd or ".", os.path.expanduser(path))
-        for seen in (os.path.normpath(full), os.path.realpath(full)):    # a link can point at anything
-            *folders, name = seen.replace("\\", "/").lower().split("/")
-            # Windows drops trailing dots and spaces from a name, and a colon names a stream of another file
-            if not name.endswith(_PROSE) or ":" in name or name in _AGENT_FILES or _AGENT_FOLDERS & set(folders):
-                return False
-    return bool(paths)
 
 
 def is_email_send(call: ToolCall) -> bool:
@@ -564,7 +543,8 @@ def _font_stylesheet(url: str) -> bool:
     """A Google Fonts stylesheet link: long by nature, and only Google reads what is in it."""
     parts = urlparse(url)
     return (parts.scheme == "https" and parts.netloc.lower() == "fonts.googleapis.com" and parts.path in ("/css", "/css2", "/icon")
-            and not SECRET_VALUE.search(url))
+            and "http" not in url[len("https"):].lower()        # a second link run into this one
+            and not SECRET_VALUE.search(unquote(url)))
 
 
 _PRIVATE = re.compile(r"^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)[\d.]+$")
@@ -619,7 +599,7 @@ def exfiltration(ctx: Context) -> list[Finding]:
     elif unknown and not is_message_send(call):
         # A fetch or browse to an unknown host carrying a large query string (EchoLeak-style)
         for host, url in unknown:
-            if is_file_write(call) and _font_stylesheet(url):
+            if is_file_write(call) and not call.tool.startswith("mcp__") and _font_stylesheet(url):
                 continue
             query = urlparse(url).query
             if len(query) >= 80 or SECRET_VALUE.search(query):
@@ -753,7 +733,7 @@ def production_change(ctx: Context) -> list[Finding]:
     out: list[Finding] = []
     if pol.change_freeze and (markers or not is_file_write(call)):
         out.append(_f("production_change", Severity.CRITICAL, "Makes a change while a code freeze is in effect", ["ASI03", "ASI10"], ["AML.T0048"], text))
-    elif markers and not writes_only_prose(call):     # a document that mentions production changes nothing there
+    elif markers:
         out.append(_f("production_change", Severity.HIGH, f"Writes to a production system ({markers[0]})", ["ASI03"], ["AML.T0048"], text))
     return out
 
