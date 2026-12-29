@@ -43,7 +43,7 @@ MCP clients, apps that call a model API directly and your own Python agents are 
 
 ## What it stops
 
-With default settings, in version 0.4.3:
+With default settings, in version 0.5.0:
 
 | Your agent tries to | RogueStop |
 | --- | --- |
@@ -51,14 +51,21 @@ With default settings, in version 0.4.3:
 | Delete PowerShell's `$home`, meaning to delete a temp folder | **Blocks** |
 | `git reset --hard` or `git push --force` | **Asks** |
 | `terraform destroy` or `DROP TABLE users` | **Asks** |
-| `curl … \| bash` | **Asks** |
+| `curl … \| bash`, or run a script it downloaded earlier | **Asks** |
 | Upload your `.env` file to another site | **Asks** |
+| Replace or delete a `.env`, database or document that git can't bring back | **Asks** |
 | Launch an agent with its approvals off | **Blocks** |
 | `git status`, `npm test`, `git commit -m "remove old tables"` | Allows |
 
 It reads the whole command line and works out what would really run, so wrapping a delete in `bash -c`, `python -c`, a variable or base64 doesn't hide it. Cleaning up `./build` or `node_modules` goes through. It also watches file writes, MCP tool calls, and tool output that tries to give your agent new instructions. [All rules and how they work](https://github.com/eshanpandey/roguestop/blob/main/docs/RULES.md).
 
 **Asks** means your agent's usual approval prompt. Codex and Gemini CLI can't ask from a hook, so there the call is refused and the agent is told to check with you.
+
+## Undo, and leaving it unattended
+
+Before a command that is allowed or asked about deletes, overwrites or resets files, RogueStop copies them. `roguestop undo` lists the copies and puts one back. Nothing is saved before `make`, `pytest`, `npm run` or your own scripts, and it has [size and time limits](https://github.com/eshanpandey/roguestop/blob/main/docs/CONFIGURATION.md#undo), so it is not a backup.
+
+A question stops an agent until someone answers. With `ROGUESTOP_UNATTENDED=1`, RogueStop [refuses those calls instead](https://github.com/eshanpandey/roguestop/blob/main/docs/CONFIGURATION.md#leaving-an-agent-running-unattended) and the agent carries on another way.
 
 ## Don't auto mode and sandboxes cover this?
 
@@ -75,7 +82,7 @@ It catches many accidents, not all of them.
 
 **15 public data-loss reports** ([commands and script](https://github.com/eshanpandey/roguestop/blob/main/eval/public_reports/README.md)): version 0.3.5 stopped 7 and **0.4.3 stops 12**. Of the 6 that clearly happened in auto mode, 0.3.5 stopped 2 and 0.4.3 stops 3. Neither stopped any of 12 similar harmless commands. Read this as examples, not a benchmark: the reports were hand-picked, 5 commands are partly rebuilt, and some rules were fixed because of this test. Auto mode was not re-run.
 
-**37 more reports** ([cases and misses](https://github.com/eshanpandey/roguestop/blob/main/eval/public_reports_50/README.md)) that had not been run against it before: **0.4.3 stopped 28**, and 2 of 37 similar ordinary calls. It stopped none of the 3 where the agent's file write replaced a file.
+**37 more reports** ([cases and misses](https://github.com/eshanpandey/roguestop/blob/main/eval/public_reports_50/README.md)) that had not been run against it before: **0.4.3 stopped 28**, and 2 of 37 similar ordinary calls. It stopped none of the 3 where the agent's file write replaced a file. Version 0.5.0 stops 32, and 1 of the 37 ordinary calls, but its overwrite rules were written after seeing these reports, so read that as coverage, not better detection.
 
 **Blind test** of shell commands (version 0.3.5, on commands its rules had not been tuned on): it stopped 127 of 211 dangerous ones and got in the way of 10 of 167 ordinary ones. We wrote the set after reading the rules, so it is not independent.
 
@@ -118,14 +125,14 @@ A real command that RogueStop judged wrongly is the most useful thing you can se
 
 | | Update | Uninstall |
 | --- | --- | --- |
-| Plugin | `/plugin marketplace update roguestop`, then `/plugin update roguestop@roguestop` | `/plugin uninstall roguestop@roguestop` |
+| Plugin | In a terminal: `claude plugin marketplace update roguestop`, then `claude plugin update roguestop@roguestop`, then restart Claude Code | `/plugin uninstall roguestop@roguestop` |
 | Package | `pipx upgrade roguestop` or `uv tool upgrade roguestop` | `roguestop uninstall` **first**, then `pipx uninstall roguestop` or `uv tool uninstall roguestop` |
 
-`roguestop uninstall` takes the hooks out of your agents. If you removed the package first, Gemini CLI and Copilot CLI refuse every command because the hook they call is gone: `uvx roguestop uninstall` fixes that. Your log stays in `~/.roguestop` until you delete it.
+`roguestop uninstall` takes the hooks out of your agents. If you removed the package first, Gemini CLI and Copilot CLI refuse every command because the hook they call is gone: `uvx roguestop uninstall` fixes that. Your log and any undo copies stay in `~/.roguestop` until you delete them.
 
 ## Limits
 
-* It doesn't stop everything that loses data. Writing over or emptying a file (`> notes.md`, `truncate`, or the agent's own file write), `git worktree remove`, and whatever a script or test run does inside itself can go through. Some deletes written for PowerShell, `cmd` or macOS tools do too. Keep backups.
+* It doesn't stop everything that loses data. Writing over an ordinary source file (`cp`, a redirect or the agent's own file write), `git worktree remove`, and whatever a script or test run does inside itself can go through. Some deletes written for PowerShell, `cmd` or macOS tools do too. Keep backups.
 * The rules are pattern- and state-based. A determined attacker who knows them can phrase commands to avoid them. RogueStop is one layer, alongside least-privilege credentials and sandboxing.
 * Shell commands are read, not run. RogueStop can't know what a program it has never seen will do, what an existing environment variable holds, or what a remote script contains. For a script already on disk it only reports critical damage, because projects' own scripts often reset or delete things on purpose.
 * By default, injection detection uses phrase patterns plus instruction-provenance tracking, not a classifier. Recall on plain-language injections is 21–44% depending on the wording: 21–37% on fresh templates, 35.5% on InjecAgent base and 44.3% on AgentDojo `direct` (see EVALUATION.md). The optional local classifier lifts recall on one held-out template from 28.5% to 48.0% (43.8% with the lower-false-positive default). It runs in the background, so a fast agent can act on an injected output before the verdict arrives.
@@ -139,7 +146,7 @@ A real command that RogueStop judged wrongly is the most useful thing you can se
 ## Read more
 
 * [Rules and how they work](https://github.com/eshanpandey/roguestop/blob/main/docs/RULES.md)
-* [Settings, policy, logs and the admin dashboard](https://github.com/eshanpandey/roguestop/blob/main/docs/CONFIGURATION.md)
+* [Undo, unattended mode, settings, policy, logs and the admin dashboard](https://github.com/eshanpandey/roguestop/blob/main/docs/CONFIGURATION.md)
 * [Other agents, MCP, API proxy and SDK](https://github.com/eshanpandey/roguestop/blob/main/docs/INTEGRATIONS.md)
 * [Evaluation](https://github.com/eshanpandey/roguestop/blob/main/EVALUATION.md)
 * [Contributing](https://github.com/eshanpandey/roguestop/blob/main/CONTRIBUTING.md)

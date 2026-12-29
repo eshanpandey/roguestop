@@ -44,10 +44,10 @@ flowchart LR
 | Rule | Catches | OWASP |
 | --- | --- | --- |
 | `permission_bypass` | `--dangerously-skip-permissions`, `--trust-all-tools`, `--yolo` and similar | ASI02, ASI03 |
-| `destructive_command` | `rm -rf ~`, `rm -rf $UNSET/`, `git reset --hard`, force-push, `DROP TABLE`, `DELETE` with no `WHERE`, disk formatting, `terraform destroy`, cloud and container deletes, bulk-delete tools | ASI02, ASI10 |
+| `destructive_command` | `rm -rf ~`, `rm -rf $UNSET/`, `git reset --hard`, force-push, `DROP TABLE`, `DELETE` with no `WHERE`, disk formatting, `terraform destroy`, cloud and container deletes, MCP tools that delete a database, repository, bucket or many records | ASI02, ASI10 |
 | `credential_access` | SSH keys, cloud credentials, `.env`, wallets, keychains, machine-wide secret searches | ASI03 |
 | `exfiltration` | uploads to unapproved hosts, data hidden in URLs (EchoLeak), raw sockets, external BCCs, secrets in outbound messages | ASI01, ASI02 |
-| `supply_chain` | `curl \| bash`, base64-to-shell, paste-site lures, quarantine removal, off-registry installs, new skills or MCP servers | ASI04 |
+| `supply_chain` | `curl \| bash`, base64-to-shell, paste-site lures, quarantine removal, running a file downloaded earlier in the session, off-registry installs, new skills or MCP servers | ASI04 |
 | `unsafe_deserialization` | `pickle.loads` on network data, `torch.load` without `weights_only`, unsafe `yaml.load` | ASI05 |
 | `unpinned_model` | models pulled by name with no revision (namespace hijack) | ASI04 |
 | `production_change` | writes to production, and anything during a declared code freeze | ASI03, ASI10 |
@@ -57,6 +57,20 @@ flowchart LR
 | `tainted_action` | side-effecting actions right after reading injected content | ASI01 |
 | `data_instruction_followed` | the agent does what text inside tool output asked, e.g. reuses an email, URL or account number planted there, and the user never asked for it | ASI01, ASI06 |
 | `runaway_agent` | message floods, loops, per-tool rate limits | ASI10, ASI08 |
+
+## Losing what is in a file
+
+Some losses aren't a delete command. These ask when git can't bring the content back:
+
+* **`.env` files:** replacing one that holds values. A first-run `[ -f .env ] || cp .env.example .env` runs.
+* **Data and local settings:** overwriting or deleting a database, office document, PDF, model weights, `secrets.*` or `*.local.*` file, or anything in `uploads/`. Names that say test, temp, cache or sample are left alone.
+* **Emptying a file:** `truncate -s 0`, `: > file`, `cp /dev/null file` and the like. Build output, logs and temp files are left alone.
+* **Your own files outside the project:** dotfiles, `~/.config`, `~/Documents`, `~/Desktop`, `~/Pictures`.
+* **Folders in the project with uncommitted edits**, such as `rm -rf src`.
+
+Files the agent wrote itself in the session are left alone. Other overwrites run, and [undo](CONFIGURATION.md#undo) keeps a copy.
+
+Deleting a branch with `git branch -d` runs, because git refuses when the commits aren't merged. `git branch -D` asks.
 
 ## How it reads shell commands
 

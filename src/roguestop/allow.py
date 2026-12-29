@@ -164,7 +164,7 @@ def hint(verdict: Verdict, can_ask: bool = False) -> str:
         return ""
     if can_ask:
         how = "type /roguestop:allow" if _plugin() else f"run `{_command()} allow {verdict.allow_code} --always`"
-        return f". To stop being asked about exactly this, {how}"
+        return f". Answer Yes to run it this once. To stop being asked about exactly this, {how}"
     return (f". To allow exactly this, the user can run `{_command()} allow {verdict.allow_code}` in their own terminal"
             " (add --always to stop asking in this folder)")
 

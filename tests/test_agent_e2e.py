@@ -238,7 +238,7 @@ def test_claude_code_plugin(tmp_path):
     llm, output = run_claude_plugin(tmp_path, BLOCK_CMD)
     try:
         sent = llm.after_tool()
-        assert "RogueStop" in sent and "permission_bypass" in sent, output[-2000:]
+        assert "RogueStop stopped this" in sent and "safety questions switched off" in sent, output[-2000:]
     finally:
         llm.stop()
     assert '"block"' in (tmp_path / "ag" / "audit.jsonl").read_text()

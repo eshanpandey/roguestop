@@ -133,7 +133,7 @@ def test_out_of_time_asks_instead_of_letting_the_call_through(project, name):
     reply = json.loads(done.stdout)
     assert done.returncode == 0
     if name == "PreToolUse":
-        assert decision(reply) == "ask" and "not been checked" in reply["hookSpecificOutput"]["permissionDecisionReason"]
+        assert decision(reply) == "ask" and "checked" in reply["hookSpecificOutput"]["permissionDecisionReason"]   # too long, or too slow
     else:
         assert "not been checked" in reply["systemMessage"]
 
@@ -300,7 +300,7 @@ def test_a_long_command_is_asked_about_where_the_backstop_cannot_interrupt(proje
     monkeypatch.delattr("signal.setitimer", raising=False)      # as on Windows
     long = "echo " + "a" * watchdog.LONGEST_COMMAND
     reply = hook(json.dumps(event(project, tool, {"command": long})))
-    assert decision(reply) == "ask" and "Too long to check" in reply["hookSpecificOutput"]["permissionDecisionReason"]
+    assert decision(reply) == "ask" and "too long to check" in reply["hookSpecificOutput"]["permissionDecisionReason"]
     assert decision(hook(json.dumps(event(project, tool, {"command": "echo hi"})))) == "allow"
     assert decision(hook(json.dumps(event(project, "Write", {"file_path": "a.txt", "content": long})))) == "allow"
     assert not watchdog.too_long(long)      # only inside a hook

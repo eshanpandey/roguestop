@@ -371,12 +371,14 @@ class Python:
             judge_move(self.sh, self.env, [_text(args[0][0])], _text(args[1][0]))
         elif name in _COPY and len(args) > 1:
             self.sh.write(_text(args[1][0]), self.env)
+            if name == "shutil.copytree":
+                self.sh.note("copy", self.env, [self.sh.paths.posix(_text(args[0][0]))], self.sh.paths.posix(_text(args[1][0])))
         elif name in ("open", "io.open"):
             mode = (args[1] if len(args) > 1 else kwargs.get("mode") or ["r"])[0]
             path = _text(first[0])
             self.sh.cred_text.append(path)
             if isinstance(mode, str) and any(c in mode for c in "wax+"):
-                self.sh.write(path, self.env)
+                self.sh.write(path, self.env, edits="w" not in mode)
         elif name in ("exec", "eval") and isinstance(first[0], (str, bytes)):
             text = first[0] if isinstance(first[0], str) else first[0].decode("utf-8", "replace")
             if self.depth < 6:

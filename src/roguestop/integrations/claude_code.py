@@ -13,6 +13,7 @@ import sys
 from pathlib import Path
 from typing import Any, TextIO
 
+from .. import plain
 from ..audit import AuditLog, home
 from ..engine import Engine
 from ..models import Decision, ToolCall, Verdict
@@ -51,7 +52,7 @@ def handle(event: dict[str, Any], engine: Engine | None = None) -> dict[str, Any
 
     if name == "PreToolUse":
         verdict = engine.evaluate(call)
-        return _notice(_decision(verdict), verdict.problems)
+        return _notice(_decision(verdict, call), verdict.problems)
 
     if name == "PostToolUse":
         verdict = engine.observe(call, event.get("tool_response"))
@@ -66,16 +67,23 @@ def _notice(out: dict[str, Any] | None, problems: list[str]) -> dict[str, Any] |
     return out
 
 
-def _decision(verdict: Verdict) -> dict[str, Any] | None:
+def _decision(verdict: Verdict, call: ToolCall | None = None) -> dict[str, Any] | None:
     if verdict.decision in (Decision.BLOCK, Decision.ASK):
         return {
             "hookSpecificOutput": {
                 "hookEventName": "PreToolUse",
                 "permissionDecision": "deny" if verdict.decision == Decision.BLOCK else "ask",
-                "permissionDecisionReason": f"RogueStop: {verdict.summary(can_ask=True)}",
+                "permissionDecisionReason": _reason(verdict, call),
             }
         }
     return None
+
+
+def _reason(verdict: Verdict, call: ToolCall | None) -> str:
+    try:
+        return plain.reason(verdict, call)
+    except Exception:       # the decision must reach Claude Code, however it is worded
+        return f"RogueStop: {verdict.summary(can_ask=verdict.decision == Decision.ASK)}"
 
 
 def _warning(verdict: Verdict) -> dict[str, Any] | None:
