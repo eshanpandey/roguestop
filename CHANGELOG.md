@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+* These now run without a question: the agent writing a `.md`, `.rst` or `.adoc` document that mentions production (instruction files such as `CLAUDE.md`, `AGENTS.md` and `SKILL.md`, and code freezes, are unchanged), and a page or stylesheet linking to Google Fonts.
+
 ## 0.5.0
 
 ### Added
