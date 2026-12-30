@@ -109,7 +109,9 @@ from `undo/`, which reads a command and copies what it expects to lose.
 - Command line: `roguestop copies take | list | changes [ID] | restore ID (PATH...|--all) | delete`,
   all with `--json`.
 - Limits: deleting your home folder deletes the copies too. On Windows a rewrite that keeps a file's
-  size and modified time is not noticed. Empty folders created by a task are not listed.
+  size and modified time is not noticed. Empty folders created by a task are not listed. Copies are only
+  expired when a new one is taken; expired contents are zeroed, but a partly used pack keeps its size.
+  A database written during the copy is flagged, not made consistent.
 
 ## Crates
 

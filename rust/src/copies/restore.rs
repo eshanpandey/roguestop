@@ -95,12 +95,25 @@ fn hash_file(path: &Path, max: u64) -> Option<String> {
     Some(hex(&hasher.finalize()))
 }
 
+/// What is at `path`, not following a link anywhere on the way: under a folder that has become a link,
+/// nothing of the project is there.
+fn look(root: &Path, path: &str) -> Option<std::fs::Metadata> {
+    if parent(path).any(|folder| !std::fs::symlink_metadata(root.join(folder)).is_ok_and(|m| m.is_dir())) {
+        return None;
+    }
+    std::fs::symlink_metadata(root.join(path)).ok()
+}
+
 /// Is what is at `path` now what `entry` recorded?
 fn matches_entry(root: &Path, path: &str, entry: Option<&Entry>, taken: u64) -> bool {
     let full = root.join(path);
-    let Ok(meta) = std::fs::symlink_metadata(&full) else { return entry.is_none() };
+    let Some(meta) = look(root, path) else { return entry.is_none() };
     let Some(entry) = entry else { return false };
     let was = &entry.found;
+    let permissions = |kind| walk::stat(String::new(), kind, &meta).mode;
+    if matches!(was.kind, Kind::File | Kind::Folder) && meta.is_dir() == (was.kind == Kind::Folder) && permissions(was.kind) != was.mode {
+        return false;
+    }
     match was.kind {
         Kind::File if meta.is_file() => {
             if meta.len() != was.size {
@@ -152,8 +165,8 @@ pub fn changes(store: &Store, id: Option<&str>, limits: &Limits) -> Result<Chang
         if !inside(&was.path) {
             continue;
         }
-        let exists = std::fs::symlink_metadata(store.root.join(&was.path)).is_ok();
-        if matches_entry(&store.root, &was.path, Some(entry), base.time) || (was.kind == Kind::Folder && filled.contains(was.path.as_str())) {
+        let exists = look(&store.root, &was.path).is_some();
+        if matches_entry(&store.root, &was.path, Some(entry), base.time) || (!exists && was.kind == Kind::Folder && filled.contains(was.path.as_str())) {
             continue;
         }
         let change = if exists { Change::Changed } else { Change::Deleted };
@@ -195,7 +208,12 @@ pub struct Outcome {
     pub undo_id: String,
     pub restored: Vec<String>,
     pub removed: Vec<String>,
+    /// Left as it is by choice: `--force`, `--remove-added` or `--git` would change that.
     pub skipped: Vec<(String, String)>,
+    /// Could not be put back.
+    pub failed: Vec<(String, String)>,
+    /// What the copy never held, so nothing is known about it.
+    pub not_saved: Vec<String>,
 }
 
 fn selected(path: &str, wanted: &[String]) -> bool {
@@ -225,10 +243,13 @@ fn write(store: &Store, to: &Path, entry: &Entry) -> Result<(), String> {
         if now.as_ref().is_some_and(|m| !m.is_dir()) {
             std::fs::remove_file(to).map_err(text)?;
         }
-        return std::fs::create_dir_all(to).map_err(text);
+        std::fs::create_dir_all(to).map_err(text)?;
+        #[cfg(unix)]
+        std::fs::set_permissions(to, std::os::unix::fs::PermissionsExt::from_mode(was.mode)).map_err(text)?;
+        return Ok(());
     }
     if now.as_ref().is_some_and(std::fs::Metadata::is_dir) {
-        std::fs::remove_dir(to).map_err(|_| "a folder with files in it is there now".to_string())?;
+        std::fs::remove_dir(to).map_err(|_| "a folder with files in it is there now; add --remove-added".to_string())?;
     }
     let mut name = to.file_name().unwrap_or_default().to_os_string();
     name.push(format!(".roguestop-restore-{}", std::process::id()));
@@ -291,7 +312,7 @@ fn link(to: &str, at: &Path) -> std::io::Result<()> {
 pub fn restore(store: &Store, id: &str, request: &Request, limits: &Limits) -> Result<Outcome, String> {
     let _lock = store.lock().map_err(|e| e.to_string())?;
     let changes = changes(store, Some(id), limits)?;
-    let mut out = Outcome::default();
+    let mut out = Outcome { not_saved: changes.base.missing.clone(), ..Outcome::default() };
     for wanted in &request.paths {
         if !changes.items.iter().any(|i| selected(&i.path, std::slice::from_ref(wanted))) {
             out.skipped.push((wanted.clone(), "nothing there has changed since that copy".into()));
@@ -300,14 +321,20 @@ pub fn restore(store: &Store, id: &str, request: &Request, limits: &Limits) -> R
     let git_gone = std::fs::symlink_metadata(store.root.join(".git")).is_err();
     let mut wanted = vec![];
     for item in &changes.items {
-        if !selected(&item.path, &request.paths) {
+        // A folder that has become a file or a link must be put back before what was in it.
+        let in_the_way = item.before.as_ref().is_some_and(|e| e.found.kind == Kind::Folder)
+            && look(&store.root, &item.path).is_some_and(|m| !m.is_dir())
+            && request.paths.iter().any(|p| parent(p).any(|folder| folder == item.path));
+        if !selected(&item.path, &request.paths) && !in_the_way {
             continue;
         }
         let in_git = item.path == ".git" || item.path.starts_with(".git/") || item.path.contains("/.git/");
         let named = request.paths.iter().any(|p| p == ".git" || p.starts_with(".git/") || p.contains("/.git"));
-        let why = if !item.saved {
-            item.note.clone()
-        } else if in_git && !(request.git || named || git_gone) {
+        if !item.saved {
+            out.failed.push((item.path.clone(), item.note.clone()));
+            continue;
+        }
+        let why = if in_git && !(request.git || named || git_gone) {
             "part of git's own records; add --git to put those back too".into()
         } else if item.change == Change::Added && !request.remove_added {
             "new since the copy; add --remove-added to remove new files".into()
@@ -330,6 +357,16 @@ pub fn restore(store: &Store, id: &str, request: &Request, limits: &Limits) -> R
         return Ok(out);
     }
 
+    std::fs::create_dir_all(&store.root).map_err(|e| format!("the project folder could not be made again ({e})"))?;
+    // A file we are not allowed to read can't be copied first. Let ourselves read it; it is replaced anyway.
+    #[cfg(unix)]
+    for item in &wanted {
+        use std::os::unix::fs::PermissionsExt;
+        if let Some(meta) = look(&store.root, &item.path).filter(|m| !m.file_type().is_symlink() && m.permissions().mode() & 0o400 == 0) {
+            let mode = meta.permissions().mode() | if meta.is_dir() { 0o700 } else { 0o400 };
+            let _ = std::fs::set_permissions(store.root.join(&item.path), std::fs::Permissions::from_mode(mode));
+        }
+    }
     // Copy what is there now first, so that this can be undone.
     let pair = format!("restore-{}", super::store::now_ms());
     let now = store.take("before-restore", &pair, limits).map_err(|e| format!("what is there now could not be copied, so nothing was changed ({e})"))?;
@@ -364,7 +401,7 @@ pub fn restore(store: &Store, id: &str, request: &Request, limits: &Limits) -> R
         match done {
             Ok(()) if item.before.is_none() => out.removed.push(item.path.clone()),
             Ok(()) => out.restored.push(item.path.clone()),
-            Err(why) => out.skipped.push((item.path.clone(), why)),
+            Err(why) => out.failed.push((item.path.clone(), why)),
         }
     }
     let _ = store.take("after-restore", &pair, limits);

@@ -337,6 +337,7 @@ impl Store {
         header.cut = full;
         header.left_out = entries.iter().filter(|e| e.found.kind == Kind::LeftOut).take(50).map(|e| e.found.path.clone()).collect();
         header.missing = missing(&entries, full, limits);
+        header.missing.extend(databases_in_use(&entries));
         let unchanged = old.len() == entries.len() && old.iter().zip(&entries).all(|(a, b)| same_entry(a, b));
         if let (true, Some(previous)) = (unchanged, previous) {
             header.same_as = if previous.same_as.is_empty() { previous.id } else { previous.same_as };
@@ -347,20 +348,24 @@ impl Store {
         Ok(header)
     }
 
-    /// Delete old copies, then contents that no remaining copy uses. The newest copy always stays.
+    /// Delete old copies, then contents that no remaining copy uses. The newest copy and the one from
+    /// before the latest task always stay, even over the size limit.
     /// The caller holds the lock.
     pub fn prune(&self, limits: &Limits) {
         let mut headers = self.headers();
         let oldest = now_ms().saturating_sub(limits.keep_days.saturating_mul(86_400_000));
-        let newest = headers.pop();
-        let mut keep: Vec<Header> = headers.into_iter().filter(|h| h.time >= oldest).collect();
-        keep.extend(newest);
+        let newest = headers.pop().map(|h| h.id);
+        headers = self.headers();
+        let task = headers.iter().rev().find(|h| matches!(h.reason.as_str(), "prompt" | "manual")).map(|h| h.id.clone());
+        let stays = |h: &Header| Some(&h.id) == newest.as_ref() || Some(&h.id) == task.as_ref();
+        let mut keep: Vec<Header> = headers.into_iter().filter(|h| h.time >= oldest || stays(h)).collect();
         loop {
             self.drop_all_but(&keep);
-            if keep.len() <= 1 || self.used() <= limits.max_store {
+            if self.used() <= limits.max_store {
                 break;
             }
-            keep.remove(0);
+            let Some(go) = keep.iter().position(|h| !stays(h)) else { break };
+            keep.remove(go);
         }
     }
 
@@ -389,8 +394,13 @@ impl Store {
                 return;
             }
         }
+        let mut dropped: HashMap<(String, u64), u64> = HashMap::new();
         for header in self.headers() {
             if !ids.contains(header.id.as_str()) {
+                if header.same_as.is_empty() {
+                    let blobs = self.entries(&header).unwrap_or_default().into_iter().filter_map(|e| e.blob);
+                    dropped.extend(blobs.map(|b| ((b.pack, b.offset), b.stored)));
+                }
                 let _ = std::fs::remove_file(self.snap_path(&header.id));
             }
         }
@@ -399,13 +409,28 @@ impl Store {
         let mut unreadable = false;
         for header in &keep {
             match self.entries(header) {
-                Ok(entries) => packs.extend(entries.into_iter().filter_map(|e| e.blob.map(|b| b.pack))),
+                Ok(entries) => {
+                    for blob in entries.into_iter().filter_map(|e| e.blob) {
+                        dropped.remove(&(blob.pack.clone(), blob.offset));
+                        packs.insert(blob.pack);
+                    }
+                }
                 Err(_) => unreadable = true,
             }
         }
         // A list that can't be read may need any pack.
         if unreadable {
             return;
+        }
+        // A pack stays while any of it is used. What only deleted copies used is overwritten, so that
+        // an old password or key does not outlive the copies that held it.
+        for ((pack, offset), stored) in dropped {
+            if packs.contains(&pack) && plain_name(&pack) {
+                let _ = std::fs::OpenOptions::new().write(true).open(self.pack_path(&pack)).and_then(|mut f| {
+                    f.seek(SeekFrom::Start(offset))?;
+                    std::io::copy(&mut std::io::repeat(0).take(stored), &mut f)
+                });
+            }
         }
         let Ok(files) = std::fs::read_dir(self.dir.join("packs")) else { return };
         for file in files.flatten() {
@@ -428,12 +453,30 @@ fn read_file(path: &Path, max: u64) -> std::io::Result<Vec<u8>> {
     if !std::fs::symlink_metadata(path)?.is_file() {
         return Err(std::io::Error::other("changed while it was being copied"));
     }
-    let mut data = vec![];
-    std::fs::File::open(path)?.take(max + 1).read_to_end(&mut data)?;
-    if data.len() as u64 > max {
-        return Err(std::io::Error::other("grew while it was being copied"));
+    for _ in 0..3 {
+        let before = walk::stat(String::new(), Kind::File, &std::fs::symlink_metadata(path)?);
+        let mut data = vec![];
+        std::fs::File::open(path)?.take(max + 1).read_to_end(&mut data)?;
+        if data.len() as u64 > max {
+            return Err(std::io::Error::other("grew while it was being copied"));
+        }
+        let after = walk::stat(String::new(), Kind::File, &std::fs::symlink_metadata(path)?);
+        if (before.size, before.mtime, before.ctime) == (after.size, after.mtime, after.ctime) && data.len() as u64 == after.size {
+            return Ok(data);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
     }
-    Ok(data)
+    Err(std::io::Error::other("kept changing while it was being copied"))
+}
+
+/// A database with an open journal is copied a piece at a time, and the pieces may not fit together.
+fn databases_in_use(entries: &[Entry]) -> Vec<String> {
+    let by_path: HashSet<&str> = entries.iter().filter(|e| e.found.size > 0).map(|e| e.found.path.as_str()).collect();
+    entries.iter().map(|e| e.found.path.as_str())
+        .filter(|p| ["-journal", "-wal"].iter().any(|end| by_path.contains(format!("{p}{end}").as_str())))
+        .take(10)
+        .map(|p| format!("{p}: the database was in use, so its copy may not open"))
+        .collect()
 }
 
 fn same_entry(a: &Entry, b: &Entry) -> bool {

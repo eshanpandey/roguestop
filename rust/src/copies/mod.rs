@@ -66,7 +66,8 @@ pub fn project(named: Option<&str>, cwd: &Path) -> Result<PathBuf, String> {
             here.ancestors().take_while(|p| !user.starts_with(p)).find(|p| p.join(".git").exists()).unwrap_or(&here).to_path_buf()
         }
     };
-    if !root.is_dir() {
+    // A deleted project can still be listed and restored.
+    if !root.is_dir() && !Store::open(&root).dir.join("snaps").is_dir() {
         return Err(format!("{} is not a folder", root.display()));
     }
     if root.parent().is_none() || user.starts_with(&root) {
@@ -80,6 +81,9 @@ pub fn project(named: Option<&str>, cwd: &Path) -> Result<PathBuf, String> {
 
 /// Take a copy now and delete what is too old.
 pub fn take(root: &Path, reason: &str, session: &str, limits: &Limits) -> std::io::Result<Header> {
+    if !root.is_dir() {
+        return Err(std::io::Error::other(format!("{} is not a folder", root.display())));
+    }
     let store = Store::open(root);
     store.create()?;
     let _lock = store.lock()?;

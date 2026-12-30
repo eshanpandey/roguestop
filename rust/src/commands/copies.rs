@@ -75,7 +75,7 @@ fn relative(root: &Path, given: &str) -> String {
 
 fn taken(header: &Header, json_output: bool) {
     if json_output {
-        println!("{}", json!({"ok": true, "copy": header.to_json()}));
+        println!("{}", json!({"ok": header.missing.is_empty(), "copy": header.to_json()}));
         return;
     }
     let what = format!("{} files ({}), {} of them new ({} on disk)", header.files, copies::size(header.bytes), header.new_files, copies::size(header.new_bytes));
@@ -90,7 +90,10 @@ fn taken(header: &Header, json_output: bool) {
     }
 }
 
-fn act(o: &Options, root: &Path) -> Result<(), String> {
+/// Exit code when the command ran, but something is not saved or could not be put back.
+const INCOMPLETE: i32 = 3;
+
+fn act(o: &Options, root: &Path) -> Result<i32, String> {
     let limits = Limits::from_env();
     let store = Store::open(root);
     let command = o.words.first().map_or("", String::as_str);
@@ -105,7 +108,11 @@ fn act(o: &Options, root: &Path) -> Result<(), String> {
             if o.hook && o.reason == "prompt" {
                 hook::finished(root, &o.session, &result);
             }
-            taken(&result?, o.json);
+            let header = result?;
+            taken(&header, o.json);
+            if !header.missing.is_empty() && !o.hook {
+                return Ok(INCOMPLETE);
+            }
         }
         "list" => {
             let all: Vec<Header> = store.headers().into_iter().filter(|h| !matches!(h.reason.as_str(), "stop" | "after-restore")).collect();
@@ -133,7 +140,7 @@ fn act(o: &Options, root: &Path) -> Result<(), String> {
                 let items: Vec<Value> = found.items.iter().map(restore::Item::to_json).collect();
                 println!("{}", json!({"ok": true, "project": root.to_string_lossy(), "copy": found.base.to_json(),
                                       "task_end_seen": found.end.is_some(), "changes": items}));
-                return Ok(());
+                return Ok(0);
             }
             if found.items.is_empty() {
                 println!("Nothing has changed since copy {} ({}).", found.base.id, ago(found.base.time));
@@ -164,19 +171,30 @@ fn act(o: &Options, root: &Path) -> Result<(), String> {
             let done = restore::restore(&store, id, &request, &limits)?;
             if o.json {
                 let skipped: Vec<Value> = done.skipped.iter().map(|(path, why)| json!({"path": path, "why": why})).collect();
-                println!("{}", json!({"ok": true, "dry_run": request.dry_run, "restored": done.restored, "removed": done.removed,
-                                      "skipped": skipped, "undo_id": (!done.undo_id.is_empty()).then_some(&done.undo_id)}));
-                return Ok(());
+                let failed: Vec<Value> = done.failed.iter().map(|(path, why)| json!({"path": path, "why": why})).collect();
+                let complete = done.failed.is_empty() && done.not_saved.is_empty();
+                println!("{}", json!({"ok": complete, "dry_run": request.dry_run, "restored": done.restored, "removed": done.removed,
+                                      "skipped": skipped, "failed": failed, "not_saved": done.not_saved,
+                                      "undo_id": (!done.undo_id.is_empty()).then_some(&done.undo_id)}));
+                return Ok(if complete { 0 } else { INCOMPLETE });
             }
             let (restored, removed) = if request.dry_run { ("Would restore", "Would remove") } else { ("Restored", "Removed") };
             done.restored.iter().for_each(|p| println!("{restored} {p}"));
             done.removed.iter().for_each(|p| println!("{removed} {p}"));
             done.skipped.iter().for_each(|(p, why)| println!("Left alone: {p} ({why})"));
+            done.failed.iter().for_each(|(p, why)| println!("NOT RESTORED: {p} ({why})"));
+            if !done.not_saved.is_empty() {
+                println!("That copy is incomplete, so some files may be lost that are not listed here:");
+                done.not_saved.iter().for_each(|m| println!("  {m}"));
+            }
             if done.restored.is_empty() && done.removed.is_empty() {
                 println!("Nothing was changed.");
             }
             if !done.undo_id.is_empty() {
                 println!("To undo this: roguestop copies restore {} --all --remove-added", done.undo_id);
+            }
+            if !done.failed.is_empty() || !done.not_saved.is_empty() {
+                return Ok(INCOMPLETE);
             }
         }
         "delete" => {
@@ -203,7 +221,7 @@ fn act(o: &Options, root: &Path) -> Result<(), String> {
         }
         _ => return Err(USAGE.into()),
     }
-    Ok(())
+    Ok(0)
 }
 
 pub fn run(args: &[String]) -> i32 {
@@ -214,7 +232,7 @@ pub fn run(args: &[String]) -> i32 {
     let cwd = std::env::current_dir().unwrap_or_else(|_| ".".into());
     let result = copies::project(o.project.as_deref(), &cwd).and_then(|root| act(&o, &root));
     match result {
-        Ok(()) => 0,
+        Ok(code) => code,
         Err(why) => {
             if o.json {
                 println!("{}", json!({"ok": false, "error": why}));

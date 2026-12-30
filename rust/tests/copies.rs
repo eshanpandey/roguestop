@@ -233,3 +233,82 @@ fn a_home_folder_is_not_a_project() {
     let out = b.json(&["copies", "take", "--project", user.to_str().unwrap()], &[]);
     assert_eq!(out["ok"], false);
 }
+
+#[test]
+fn a_deleted_project_comes_back() {
+    let b = setup();
+    b.write("src/a", "a");
+    let id = b.take(&[]);
+    std::fs::remove_dir_all(&b.work).unwrap();
+    let out = b.command(&["copies", "restore", &id, "--all", "--project", b.work.to_str().unwrap()], &[])
+        .current_dir(&b.home).output().unwrap();
+    assert!(out.status.success(), "{out:?}");
+    assert_eq!(b.read("src/a"), "a");
+}
+
+#[test]
+fn an_incomplete_copy_is_not_reported_as_a_full_restore() {
+    let b = setup();
+    (0..20).for_each(|i| b.write(&format!("f{i:02}"), "x"));
+    let limit = [("ROGUESTOP_COPY_MAX_FILES", "5")];
+    let id = b.json(&["copies", "take"], &limit)["copy"]["id"].as_str().unwrap().to_string();
+    let done = b.json(&["copies", "restore", &id, "--all"], &limit);
+    assert_eq!(done["ok"], false, "{done}");
+    assert!(done["not_saved"][0].as_str().unwrap().contains("more than 5 files"), "{done}");
+}
+
+#[test]
+fn the_copy_before_the_latest_task_outlives_the_size_limit() {
+    let b = setup();
+    b.write("a", &"a".repeat(5000));
+    let limit = [("ROGUESTOP_COPY_MAX_STORE", "10")];
+    let id = b.take(&limit);
+    b.write("a", "after");
+    b.json(&["copies", "take", "--reason", "stop"], &limit);
+    b.json(&["copies", "restore", &id, "--all", "--force"], &limit);
+    assert_eq!(b.read("a").len(), 5000);
+}
+
+#[test]
+fn expired_contents_are_wiped_from_packs_that_stay() {
+    let b = setup();
+    b.write("keep", "keep");
+    b.write("secret", "q8#"); // too short to compress, so it is stored as written
+    b.take(&[]);
+    b.write("secret", "new");
+    b.take(&[("ROGUESTOP_COPY_KEEP_DAYS", "0")]);
+    let project = std::fs::read_dir(b.home.join("copies")).unwrap().next().unwrap().unwrap().path();
+    for pack in std::fs::read_dir(project.join("packs")).unwrap() {
+        let bytes = std::fs::read(pack.unwrap().path()).unwrap();
+        assert!(!bytes.windows(3).any(|w| w == b"q8#"), "the old secret is still there");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn permissions_and_swapped_folders_are_put_back() {
+    use std::os::unix::fs::PermissionsExt;
+    let b = setup();
+    let mode = |m| std::fs::Permissions::from_mode(m);
+    b.write("run.sh", "#!/bin/sh");
+    b.write("locked", "l");
+    b.write("d/f", "f");
+    b.write("e/f", "f");
+    std::fs::set_permissions(b.work.join("run.sh"), mode(0o755)).unwrap();
+    let id = b.json(&["copies", "take", "--session", "s", "--reason", "prompt"], &[])["copy"]["id"].as_str().unwrap().to_string();
+    let outside = b.home.parent().unwrap().join("outside");
+    std::fs::create_dir_all(&outside).unwrap();
+    std::fs::write(outside.join("f"), "f").unwrap();
+    std::fs::set_permissions(b.work.join("run.sh"), mode(0o644)).unwrap();
+    std::fs::set_permissions(b.work.join("locked"), mode(0o000)).unwrap();
+    std::fs::remove_dir_all(b.work.join("d")).unwrap();
+    std::os::unix::fs::symlink(&outside, b.work.join("d")).unwrap();
+    std::fs::remove_dir_all(b.work.join("e")).unwrap();
+    b.write("e", "now a file");
+    let done = b.json(&["copies", "restore", &id, "--all", "--force"], &[]);
+    assert_eq!(done["failed"], json!([]), "{done}");
+    assert_eq!(std::fs::metadata(b.work.join("run.sh")).unwrap().permissions().mode() & 0o777, 0o755);
+    assert_eq!((b.read("locked"), b.read("d/f"), b.read("e/f")), ("l".into(), "f".into(), "f".into()));
+    assert!(std::fs::symlink_metadata(b.work.join("d")).unwrap().is_dir());
+    assert_eq!(std::fs::read_to_string(outside.join("f")).unwrap(), "f");
+}
