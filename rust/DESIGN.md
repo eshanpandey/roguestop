@@ -97,6 +97,7 @@ patterns to the fast `regex` engine). `re!` compiles each on first use. Differen
 A copy of the whole project before each task, so files can be got back whatever deleted them. Separate
 from `undo/`, which reads a command and copies what it expects to lose.
 
+- `SessionStart` starts the first copy, so that the slow one is usually done before the first prompt.
 - `UserPromptSubmit` starts `roguestop copies take` on its own and returns. The first tool call that can
   change files waits up to 4 s for it, and says so if it is not finished. `Stop` takes another copy,
   which is how the agent's changes are told from the user's later ones.

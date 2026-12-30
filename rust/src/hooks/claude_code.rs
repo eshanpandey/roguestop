@@ -83,6 +83,10 @@ impl Adapter for ClaudeCode {
                 }}));
                 notice(warning, &verdict.problems)
             }
+            "SessionStart" => {
+                let problems: Vec<String> = engine.policy.undo.then(|| copies::on_open(call.cwd.as_deref(), &call.session_id)).flatten().into_iter().collect();
+                notice(None, &problems)
+            }
             "Stop" => {
                 let problems: Vec<String> = engine.policy.undo.then(|| copies::after_task(call.cwd.as_deref(), &call.session_id)).flatten().into_iter().collect();
                 notice(None, &problems)

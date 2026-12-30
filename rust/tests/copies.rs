@@ -312,3 +312,12 @@ fn permissions_and_swapped_folders_are_put_back() {
     assert!(std::fs::symlink_metadata(b.work.join("d")).unwrap().is_dir());
     assert_eq!(std::fs::read_to_string(outside.join("f")).unwrap(), "f");
 }
+
+#[test]
+fn opening_a_session_starts_the_first_copy() {
+    let b = setup();
+    b.write("a", "a");
+    assert_eq!(b.hook("SessionStart", &[]), "");
+    b.wait_for("session");
+    assert_eq!(b.json(&["copies", "take"], &[])["copy"]["new_files"], 0);
+}

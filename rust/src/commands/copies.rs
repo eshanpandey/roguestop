@@ -128,6 +128,7 @@ fn act(o: &Options, root: &Path) -> Result<i32, String> {
                     let why = match h.reason.as_str() {
                         "prompt" => "before a task",
                         "before-restore" => "before a restore",
+                        "session" => "when the session opened",
                         _ => "by hand",
                     };
                     println!("  {}  {}, {why}: {} files{partial}", h.id, ago(h.time), h.files);

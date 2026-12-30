@@ -69,6 +69,14 @@ fn project(cwd: Option<&str>) -> Result<PathBuf, String> {
     super::project(None, Path::new(cwd.unwrap_or(".")))
 }
 
+/// When a session opens. The first copy of a large project takes many seconds, so it starts before the
+/// first prompt is written; the copy at the prompt then only has what changed since.
+pub fn on_open(cwd: Option<&str>, session: &str) -> Option<String> {
+    let root = project(cwd).ok()?;
+    let started = Store::open(&root).create().and_then(|()| detached(&root, session, "session"));
+    started.err().map(|e| format!("RogueStop could not start copying your project: {e}"))
+}
+
 /// On a prompt. Returns something to tell the user, if anything.
 pub fn before_task(cwd: Option<&str>, session: &str) -> Option<String> {
     let root = match project(cwd) {
