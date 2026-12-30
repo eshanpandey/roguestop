@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "roguestop"
-version = "0.5.1"
+version = "0.5.2"
 description = "Get back files your AI coding agent deleted: saves a copy before a command deletes or overwrites them, and asks or blocks before dangerous ones."
 readme = {file = "README.md", content-type = "text/markdown"}
 authors = [{ name = "Eshan Pandey" }]

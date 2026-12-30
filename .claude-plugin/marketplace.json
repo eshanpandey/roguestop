@@ -12,7 +12,7 @@
       "name": "roguestop",
       "source": "./",
       "description": "Get back files your AI coding agent deleted: saves a copy before a command deletes or overwrites them, and asks or blocks before dangerous ones.",
-      "version": "0.5.1",
+      "version": "0.5.2",
       "category": "security",
       "homepage": "https://github.com/eshanpandey/roguestop"
     }

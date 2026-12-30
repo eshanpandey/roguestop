@@ -1,9 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.5.2
 
-* The plugin has a `/roguestop:undo` command that lists saved copies.
-* The README and descriptions lead with undo; limits and results moved to `docs/`.
+### Added
+
+* `/roguestop:undo` in the plugin lists saved copies and shows the command that restores one.
+
+### Changed
+
+* In Claude Code, when RogueStop's own code crashes or the plugin can't load, it now asks before a call that isn't just reading, and refuses it in unattended mode. It used to let the call through. No working Python, a slow start and a pip install that can't load still let calls run.
+* The README and descriptions lead with undo. Limits and results moved to `docs/`, and there is a privacy notice.
 
 ## 0.5.1
 

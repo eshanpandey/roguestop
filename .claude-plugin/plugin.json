@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
   "name": "roguestop",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Get back files your AI coding agent deleted: saves a copy before a command deletes or overwrites them, and asks or blocks before dangerous ones.",
   "author": {
     "name": "Eshan Pandey",

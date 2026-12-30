@@ -75,6 +75,7 @@ class Engine:
         ctx = d.Context(call=call, policy=self.policy, state=state)
         findings: list[Finding] = []
         problems: list[str] = []
+        failed: list[str] = []
         unchecked = _too_long(call)
         if unchecked:       # the rules would outlast the agent's time limit, and the call would go through
             findings.append(Finding("not_checked", Severity.HIGH, watchdog.TOO_LONG))
@@ -85,13 +86,14 @@ class Engine:
                 found = fn(ctx)
             except Exception as exc:  # one broken rule must not switch the others off
                 problems.append(f"the {rule_id} rule failed on this call ({_short(exc)})")
+                failed.append(rule_id)
                 continue
             findings.extend(f for f in found if f.rule_id not in self.policy.disabled_rules)
         if not unchecked:
             findings.extend(d.custom_rules(ctx))
         findings = _dedupe(findings)
 
-        verdict = Verdict(decide(self.policy.mode, findings), findings, problems)
+        verdict = Verdict(decide(self.policy.mode, findings), findings, problems, failed_rules=failed)
         if self.audit:  # a real call, not a `roguestop check` or a replay
             try:
                 allow.apply(call, verdict)

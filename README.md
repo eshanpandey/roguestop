@@ -22,7 +22,7 @@ You need Python 3.10 or newer (the one that comes with macOS is older), and on W
 
 ## What you get
 
-* **Undo.** Before a command deletes, overwrites or resets files, RogueStop copies them, including files git can't bring back. Copies stay on your machine for 7 days, within [size and time limits](https://github.com/eshanpandey/roguestop/blob/main/docs/CONFIGURATION.md#undo). Only you can restore them.
+* **Undo.** Before a command deletes, overwrites or resets files, RogueStop copies them, including files git can't bring back. Copies stay on your machine for 7 days, within [size and time limits](https://github.com/eshanpandey/roguestop/blob/main/docs/CONFIGURATION.md#undo). RogueStop refuses when an agent tries to restore them.
 * **A question before the risky ones,** in plain words: `git reset --hard`, `git push --force`, `terraform destroy`, `DROP TABLE`, `curl … | bash`, uploading your `.env`.
 * **A block for the worst,** such as a delete that also matches your project folder, or starting an agent with its approvals off. Wrapping a command in `bash -c`, `python -c` or base64 doesn't hide it.
 * **A log** of what it saw, on your machine.
@@ -34,7 +34,7 @@ You need Python 3.10 or newer (the one that comes with macOS is older), and on W
 * **Undo is not a backup, and it misses things.** Nothing is saved before `make`, `pytest`, `npm run`, your own scripts or a program RogueStop doesn't know, for your agent's own file edits, or for databases and cloud resources.
 * **The blocker misses things too.** It reads commands; it doesn't run them. Someone who knows the rules can get around them, and it is not a sandbox.
 * **Prompt injection is its weak spot:** it catches 21–44% of plainly worded ones.
-* **If RogueStop itself crashes, your agent carries on.**
+* **A broken RogueStop doesn't always stop your agent.** In Claude Code, if its own code crashes, or the plugin can't load, it asks before anything that isn't just reading (in unattended mode it refuses). With no working Python, a pip or pipx install that can't load, a hook that takes over 10 seconds to start, or in other agents, commands still run.
 
 [All known limits](https://github.com/eshanpandey/roguestop/blob/main/docs/LIMITS.md).
 
