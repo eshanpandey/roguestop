@@ -59,9 +59,9 @@ Restoring never replaces a file that exists unless you type `overwrite`, and it 
 It is a second chance, not a backup:
 
 * **Limits per call:** 1 second, 100 MB, 3,000 files and folders, 50 MB for one file. A copy that hits one is reported as partial or not saved. On GitHub's Windows runners, 1,000 small files took 0.4 to 0.8 seconds, so there the time limit is the one you meet; on Linux, 3,000 took under 0.1 seconds.
-* **Kept for:** 7 days, at most 500 MB and 300 snapshots; the oldest go first.
-* **Nothing is saved before `make`, `pytest`, `npm run` or your own scripts**, or any other program RogueStop doesn't know: it can't tell which files they will delete or write.
-* **Also not covered:** paths that are only known when the command runs; edits inside a file by an editing tool; databases, cloud resources and remote machines; files inside containers.
+* **Kept for:** removed after 7 days, the next time a copy is saved or you run undo. At most 500 MB and 300 snapshots; the oldest go first.
+* **Don't count on a copy for deletes made inside `make`, `pytest`, `npm run`, your own scripts** or any other program RogueStop doesn't know. It can read some simple scripts and save what they delete, but often it can't tell which files will go.
+* **Also not covered:** paths that are only known when the command runs; small edits inside a file by an editing tool (a file overwritten whole is copied); databases, cloud resources and remote machines; files inside containers.
 * **Not restored from git:** commits, branches and stashes (try `git reflog`), and the staged version of a file that differs from the one on disk.
 * **Archives:** files that `unzip` or `tar x` would unpack over are copied first. Not for zstd archives, or an archive that the same command downloads or builds.
 * **Left out:** `node_modules`, the installed packages of a virtual environment, and cache folders. Your own files beside them are copied, even if the environment was made in your project folder. The prompt names what was left out.

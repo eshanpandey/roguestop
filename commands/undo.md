@@ -7,4 +7,4 @@ Copies saved in the last 7 days:
 
 !`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/roguestop_lite.py" undo || python "${CLAUDE_PLUGIN_ROOT}/scripts/roguestop_lite.py" undo`
 
-Show the user this list, newest last. For the one they mean (or the most recent), give the exact command to paste into their own terminal: the one printed in the last line of the list, with `<id>` replaced. Do not run it yourself: restoring is for a person, and RogueStop refuses when an agent tries. If nothing was saved, say so in one line, and that RogueStop saves nothing for deletes made inside scripts or test runs.
+Show the user this list, newest last. For the one they mean (or the most recent), give the exact command to paste into their own terminal: the one printed in the last line of the list, with `<id>` replaced. Do not run it yourself: restoring is for a person, and RogueStop refuses when an agent tries. If nothing was saved, say so in one line, and not to count on a copy for deletes made inside scripts or test runs.

@@ -14,7 +14,7 @@ Everything is in `~/.roguestop` (or the folder named by `ROGUESTOP_HOME`):
 | --- | --- | --- |
 | Log | Tool calls and verdicts. Values that look like secrets are masked, though not all secrets are recognised | Until you delete it |
 | Session notes | Recent prompt text and details needed to judge later calls | Until you delete them |
-| Undo copies | The files themselves, not encrypted, so they can hold secrets | 7 days, at most 500 MB and 300 copies |
+| Undo copies | The files themselves, not encrypted, so they can hold secrets | Removed after 7 days, the next time a copy is saved or you run undo. At most 500 MB and 300 copies |
 
 Delete the folder to remove everything.
 
