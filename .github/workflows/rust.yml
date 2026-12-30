@@ -26,7 +26,6 @@ jobs:
       - name: Same replies, state and log as Python on sample events
         run: python rust/bench/compare.py
         shell: bash
-        continue-on-error: true      # allow codes are not ported yet (WORKLIST.md, W9)
       - name: Hook start-up time
         run: python rust/bench/startup.py
         shell: bash

@@ -63,6 +63,7 @@ pub fn ensure_home(path: &Path) -> std::io::Result<()> {
     if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
         ensure_home(parent)?;
     }
+    #[allow(unused_mut)] // Windows sets no mode
     let mut builder = std::fs::DirBuilder::new();
     #[cfg(unix)]
     std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
