@@ -235,7 +235,7 @@ pub struct Shell {
 
 impl Shell {
     pub fn new(paths: Paths, downloads: &[String]) -> Shell {
-        let saved = Saved::new(&paths.cwd);
+        let saved = Saved::new(&real(&paths.cwd)); // on Windows the shell spells it `/c/x`
         Shell {
             paths,
             hits: vec![],
