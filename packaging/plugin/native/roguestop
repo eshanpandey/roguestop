@@ -1,0 +1,12 @@
+#!/bin/sh
+# Picks the RogueStop program for this computer. On Windows, Claude Code starts
+# roguestop.exe next to this file directly and never reads it.
+case $0 in */*) here=${0%/*} ;; *) here=. ;; esac
+case $(uname -sm) in
+  Darwin*)                        exec "$here/macos/roguestop" "$@" ;;
+  "Linux x86_64"|"Linux amd64")   exec "$here/linux-x64/roguestop" "$@" ;;
+  "Linux aarch64"|"Linux arm64")  exec "$here/linux-arm64/roguestop" "$@" ;;
+  MINGW*|MSYS*|CYGWIN*)           exec "$here/roguestop.exe" "$@" ;;   # Git Bash
+esac
+echo "RogueStop is NOT protecting this session: there is no build for $(uname -sm)." >&2
+exit 1
