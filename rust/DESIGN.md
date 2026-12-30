@@ -1,0 +1,110 @@
+# RogueStop in Rust: design note
+
+The Python build stays the product until the Rust one matches it. Nothing here changes Python behaviour.
+
+## Why, and what it buys
+
+A hook starts a new process for every tool call. On Linux, one check of `git status` takes about 10 ms here
+against 90 to 100 ms for the Python plugin hook; CI prints the same table for Windows and macOS
+(`bench/startup.py`). One binary, no Python to install.
+
+## Layout
+
+One crate, `rust/`, binary `roguestop`, same command line. Modules mirror the Python packages:
+
+| Rust | Python |
+|---|---|
+| `models`, `engine`, `state`, `audit` | the files of the same name |
+| `policy/` | `policy.py` (YAML reader in `policy/yaml.rs`) |
+| `rules/`, one file per rule | `detectors.py` |
+| `shell/` | `shell/` |
+| `hooks/` | `integrations/` |
+| `undo/`, `allow`, `overwrite`, `provenance`, `plain`, ... | the files of the same name |
+| `commands/`, `cli` | `cli.py`, `setup.py`, `report.py` |
+| `pyjson`, `re`, `home`, `supervisor` | `json`, `re`, path helpers, `watchdog.py` |
+
+Every module is declared and every call between areas already exists, so porting an item edits its own files.
+
+## Staying compatible with 0.5.1
+
+Both builds share `~/.roguestop` (and `ROGUESTOP_HOME`), so a user can switch either way.
+
+- **Policy files**: same names, order, merge and tighten-only rules; the default policy is compiled in from
+  `src/roguestop/default_policy.yaml`. YAML booleans and nulls are read as PyYAML does. `trusted.json`
+  is keyed on the resolved path without Windows' `\\?\` prefix, as Python writes it.
+- **State** (`state/<session>.json`): same fields, order, file names and call signatures.
+- **Audit log**: same records and hash chain. `pyjson` reproduces `json.dumps` (ASCII escapes, float
+  spelling, key sorting), and the test run has Python verify a log that Rust wrote.
+- **Locks**: flock on Unix and a byte-range lock on Windows, which is what Python takes.
+- **Undo copies** (W8): keep 0.5.1's folder layout, manifest and limits, so either build restores the
+  other's copies. The test is a round trip in both directions.
+
+## Crashes and timeouts
+
+Claude Code lets a call through when its hook crashes or runs past 10 seconds, and 0.5.1 has that hole.
+`roguestop hook` is therefore two processes: the parent reads the event and watches the clock, and the
+child (`roguestop __check`) does the checking.
+
+- The child panics, overflows its stack, runs out of memory, is killed, or is not done after 6 s
+  (`ROGUESTOP_DEADLINE`, at most 8): the parent asks, or refuses in unattended mode. In monitor mode
+  it only tells the user. After a call or a prompt it is a notice.
+- An event that can't be read is asked about.
+- One rule that panics is reported, the others still run, and the call is asked about.
+- Because the child can always be killed, 0.5.1's 10,000-character limit for Windows is gone.
+
+What the binary cannot cover is not being started at all (missing, blocked by antivirus). The plugin's
+shell line has to print an "ask" itself when the binary exits with anything but 0: that belongs to packaging.
+
+### Where this differs from 0.5.1 on purpose
+
+The parity suite should expect: asking where 0.5.1 let a call through after its own failure or on an
+unreadable event; no "too long to check" question for long commands on Windows; YAML always read in full.
+
+## The shell parser: port our own
+
+`shell/parser.py` is 750 lines of hand-written recursive descent that reads more than Bash accepts on
+purpose. I captured the 2,580 distinct strings the Python parser received while the test suite ran and
+gave them to the two credible Rust parsers:
+
+| | `brush-parser` 0.5.0 | `tree-sitter-bash` 0.25.1 |
+|---|---|---|
+| fails where ours parses | 67 | 81 |
+| ... of those, accepted by `bash -n` | 12 | 24 |
+| ... of the 67/81, PowerShell after our rewrite | 37 | 37 |
+
+Neither reads the zsh short forms, and neither returns "the complete lines before the unclosed quote",
+which `rm -rf ~` followed by a broken line relies on. tree-sitter is also C, which complicates static
+builds. Above all, the interpreter (855 lines) and the program rules (1,450) walk our own tree, so
+another parser means rewriting them instead of translating them, and parity could not be tested piece
+by piece. So: translate `parser.py` and `powershell.py`. The tree is already in `shell/parser.rs`.
+
+Port traps: Python indexes strings by character, Rust by byte; the private-use marks of `marks.py` are
+three bytes each; a lone surrogate (from `$'\udcff'` or a file name) can't live in a Rust `String`.
+
+## Regular expressions
+
+About 400 patterns, 64 with lookaround and 11 with backreferences, so `fancy-regex` (which hands plain
+patterns to the fast `regex` engine). `re!` compiles each on first use. Differences to watch:
+
+- Python's `$` also matches before a final newline: write `(?=\n?\z)` where that can happen.
+- `\Z` is `\z`.
+- `pattern.match` is anchored: start the pattern with `^`.
+- A search that hits the backtracking limit panics, which ends in a question.
+
+## Crates
+
+| crate | why |
+|---|---|
+| `serde_json` (`preserve_order`, `arbitrary_precision`) | events, state, log; keeps key order and big numbers |
+| `fancy-regex` | lookaround and backreferences |
+| `yaml-rust2` | pure Rust, and its events say whether a scalar was quoted, needed for PyYAML's booleans |
+| `sha2` | log chain, trust, call signatures |
+| `dunce` | resolved Windows paths without `\\?\` |
+
+No async runtime, no argument-parsing framework, no C dependencies. File locks come from `std`
+(Rust 1.89). `panic = "unwind"` is required.
+
+## Not in this build yet
+
+See `WORKLIST.md`. `rules::UNPORTED` lists the rules that find nothing yet, so **this build must not be
+given to users**: it lets almost everything through.
