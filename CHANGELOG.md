@@ -1,10 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.5.1
 
 ### Fixed
 
-* Undo skipped a whole folder when it held a Python virtual environment (`python -m venv .`) or a `CACHEDIR.TAG` file, your own files included, while saying a copy was saved. Now only the installed packages and real cache folders are left out, and the prompt says so.
+* Undo could skip your own files and still say a copy was saved. This happened when a folder also held a Python environment (made with `python -m venv .`) or a `CACHEDIR.TAG` file. Your files are now copied. Installed packages and caches are still left out, and the question now tells you so.
+
+### Changed
+
+* Writing a web page or stylesheet that links to Google Fonts no longer asks.
+* Releases are now built and published with tighter checks. Nothing changes in how RogueStop works.
 
 ## 0.5.0
 
