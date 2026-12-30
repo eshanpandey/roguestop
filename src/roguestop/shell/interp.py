@@ -55,6 +55,8 @@ class Env:
     funcs: dict[str, Compound] = field(default_factory=dict)
     git_aliases: dict[str, str] = field(default_factory=dict)
     cwds: list[str | None] = field(default_factory=list)
+    old: list[str | None] = field(default_factory=list)          # where `cd -` goes back to
+    stack: list[list[str | None]] = field(default_factory=list)  # what `popd` goes back to
     args: list[str] | None = field(default_factory=list)      # None: positional arguments unknown
     maybe: bool = False       # inside a branch that may not run
     remote: str = ""          # "container" or "ssh"
@@ -418,6 +420,8 @@ class Shell:
             return env.vars[name][0]
         if name == "HOME":
             return self.paths.home
+        if name == "OLDPWD" and env.old and env.old[0]:
+            return env.old[0]
         if name in ("PWD", "OLDPWD") and env.cwds and env.cwds[0]:
             return env.cwds[0]
         if name == "CLAUDE_PROJECT_DIR":

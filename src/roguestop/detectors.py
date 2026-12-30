@@ -14,7 +14,7 @@ import shlex
 import sys
 from dataclasses import dataclass
 from typing import Callable
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 from . import lazyre as re
 from . import overwrite
@@ -539,6 +539,14 @@ def _hosts(text: str) -> list[tuple[str, str]]:
     return out
 
 
+def _font_stylesheet(url: str) -> bool:
+    """A Google Fonts stylesheet link: long by nature, and only Google reads what is in it."""
+    parts = urlparse(url)
+    return (parts.scheme == "https" and parts.netloc.lower() == "fonts.googleapis.com" and parts.path in ("/css", "/css2", "/icon")
+            and "http" not in url[len("https"):].lower()        # a second link run into this one
+            and not SECRET_VALUE.search(unquote(url)))
+
+
 _PRIVATE = re.compile(r"^(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)[\d.]+$")
 
 
@@ -591,6 +599,8 @@ def exfiltration(ctx: Context) -> list[Finding]:
     elif unknown and not is_message_send(call):
         # A fetch or browse to an unknown host carrying a large query string (EchoLeak-style)
         for host, url in unknown:
+            if is_file_write(call) and not call.tool.startswith("mcp__") and _font_stylesheet(url):
+                continue
             query = urlparse(url).query
             if len(query) >= 80 or SECRET_VALUE.search(query):
                 sev = Severity.CRITICAL if ctx.state.secret_touched or ctx.state.taint == "injected" else Severity.HIGH

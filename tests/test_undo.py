@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+from roguestop import plain
 from roguestop.audit import AuditLog
 from roguestop.engine import Engine
 from roguestop.models import ToolCall
@@ -264,7 +265,7 @@ def internals(work: Path) -> dict[str, object]:
     ("git checkout -- src", [("checkout", "-q", "--", "src")], 1),
     ("git checkout src/app.py", [("checkout", "-q", "src/app.py")], 1),
     ("git restore .", [("restore", ".")], 2),
-    ("git switch -f main", [("switch", "-q", "-f", "main")], 2),
+    ("git switch -f main", [("switch", "-q", "-f", "main")], 3),     # untracked files too: -f writes over them
     ("git clean -fd", [("clean", "-fdq")], 1),
     ("git clean -fdx", [("clean", "-fdxq")], 2),
 ])
@@ -330,7 +331,63 @@ def test_the_prompt_says_what_was_saved(tmp_path):
     (tmp_path / "docs" / "a").write_text("x")
     verdict = judge("rm -r docs && git push --force", tmp_path)
     assert verdict.decision == "ask"
-    assert "Undo: saved a copy of 1 file first, leaving out node_modules (can be rebuilt)" in verdict.summary(), verdict.summary()
+    assert "Undo: only PARTLY saved (1 file). Not copied: installed packages in node_modules" in verdict.summary(), verdict.summary()
+
+
+TAG = "Signature: 8a477f597d28d172789f06886806bc55\n"
+
+
+def make(root, *names, text="x"):
+    for name in names:
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text(text)
+
+
+@pytest.mark.parametrize("packages", ["lib/python3.12/site-packages", "Lib/site-packages"])
+def test_a_project_that_is_its_own_virtual_environment(tmp_path, person, packages):
+    app = tmp_path / "app"      # `python -m venv .`, or `uv venv .`, which also writes a cache tag
+    make(app, "pyvenv.cfg", "main.py", "data/notes.txt", "bin/my-script.sh", "lib/mine.py", "site-packages/mine.txt")
+    make(app, "CACHEDIR.TAG", text=TAG)
+    make(app, f"{packages}/pkg/__init__.py")
+    verdict = judge("rm -rf app", tmp_path)
+    assert verdict.undo["status"] == "saved" and verdict.undo["skipped"] == [["packages", "app"]], verdict.undo
+    assert "Only some of this can be undone" in plain._undo_line(verdict, [plain.Said("", "", files=True)], "rm -rf app")
+    # Windows and macOS see `Lib` and the `lib` made above as one folder, listed under the first name.
+    before = {k: v for k, v in tree(app).items() if not k.lower().startswith(packages.lower() + "/")}
+    wipe(app)
+    person.append("yes")
+    assert restore.run(verdict.undo["id"]) == 0
+    assert tree(app) == before
+
+
+@pytest.mark.parametrize("tag, saved", [("my notes", 2), (TAG, 0)])
+def test_only_a_real_cache_tag_marks_a_cache(tmp_path, tag, saved):
+    make(tmp_path / "d", "thesis.txt")
+    make(tmp_path / "d", "CACHEDIR.TAG", text=tag)
+    undo = judge("rm -rf d", tmp_path).undo
+    assert undo.get("files", 0) == saved, undo
+    assert undo["skipped"] == ([] if saved else [["cache", "d"]])
+
+
+def test_the_persons_files_are_copied_before_the_environment(tmp_path, monkeypatch):
+    make(tmp_path / "app", "pyvenv.cfg", "deep/down/mine.txt", *[f"include/h{i}" for i in range(20)])
+    make(tmp_path, "other.txt")
+    monkeypatch.setattr(store, "MAX_FILES", 8)
+    undo = judge("rm -rf app other.txt", tmp_path).undo
+    manifest = json.loads((store.folder() / undo["id"] / "manifest.json").read_text())
+    names = {os.path.basename(e["p"]) for e in manifest["entries"]}
+    assert undo["status"] == "partial" and {"mine.txt", "other.txt"} <= names, names
+
+
+@pytest.mark.parametrize("command, files, said", [
+    ("rm -rf node_modules", ["node_modules/a.js"], 'No copy was saved. Not copied: installed packages in "node_modules"'),
+    ('find . -name "*.log" -delete', ["a.log", "node_modules/b.log"], 'Not copied: installed packages in "node_modules"'),
+])
+def test_what_is_left_out_is_said(tmp_path, command, files, said):
+    make(tmp_path, *files)
+    verdict = judge(command, tmp_path)
+    text = plain._undo_line(verdict, [plain.Said("", "", files=True)], command)
+    assert said in text and "You can undo" not in text, text
 
 
 @pytest.mark.parametrize("limit, value, why", [
@@ -601,3 +658,104 @@ def test_restoring_the_oldest_of_a_full_store_does_not_prune_it(tmp_path, person
     assert (tmp_path / "gone0.txt").read_text() == "saved 0"
     assert (tmp_path / "changed0.txt").read_text() == "saved 0"
     assert not (store.folder() / ids[0] / store.RESTORING).exists()
+
+
+# -- found by trying to break it before 0.5.1 -------------------------------------
+@pytest.mark.parametrize("command", [
+    "pushd src && rm s.py && popd && rm a.txt",
+    "cd src && rm s.py; cd - && rm a.txt",
+    "cd src; rm s.py; rm $OLDPWD/a.txt",
+    "pushd src; pushd; rm a.txt",
+])
+def test_a_folder_left_again_is_followed(tmp_path, command):
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "s.py").write_text("s")
+    (tmp_path / "a.txt").write_text("a")
+    undo = judge(command, tmp_path).undo
+    manifest = json.loads((store.folder() / undo["id"] / "manifest.json").read_text())
+    assert str(tmp_path.resolve() / "a.txt") in [e["p"] for e in manifest["entries"]]
+
+
+@pytest.mark.parametrize("command, saved", [
+    ("mv a.txt b.txt && rm b.txt", ["a.txt"]),
+    ("mv a.txt x && mv x y && rm y", ["a.txt"]),
+    ("mv src x && rm -rf x", ["src/s.py"]),
+    ("mv src x && rm x/s.py", ["src/s.py"]),
+    ("mkdir n && mv a.txt n/ && rm -rf n", ["a.txt"]),
+    ("mv a.txt x && rm x*", ["a.txt"]),
+    ("mv a.txt x; echo z > x", ["a.txt"]),
+])
+def test_moved_and_then_deleted(tmp_path, command, saved):
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "s.py").write_text("s")
+    (tmp_path / "a.txt").write_text("a")
+    undo = judge(command, tmp_path).undo
+    manifest = json.loads((store.folder() / undo["id"] / "manifest.json").read_text())
+    assert [Path(e["p"]).relative_to(tmp_path.resolve()).as_posix() for e in manifest["entries"] if e["t"] == "f"] == saved
+
+
+@pytest.mark.parametrize("command", [
+    "git checkout -f other", "git switch -f other", "git checkout other -- new.txt",
+    "git restore --source=other new.txt", "git read-tree -u --reset other",
+])
+def test_an_untracked_file_that_git_writes_over(repo, person, command):
+    git(repo, "stash", "-q", "-u")
+    git(repo, "checkout", "-q", "-b", "other")
+    (repo / "new.txt").write_text("theirs")
+    git(repo, "add", "new.txt")
+    git(repo, "commit", "-qm", "two")
+    git(repo, "checkout", "-q", "main")
+    (repo / "new.txt").write_text("mine")
+    undo = judge(command, repo).undo
+    git(repo, *command.split()[1:])
+    assert (repo / "new.txt").read_text() == "theirs"
+    person.append("overwrite")
+    restore.run(undo["id"])
+    assert (repo / "new.txt").read_text() == "mine"
+
+
+def test_a_folder_in_the_way_is_not_called_unchanged(tmp_path, person, capsys):
+    (tmp_path / "a").write_text("1")
+    undo = judge("rm a", tmp_path).undo
+    (tmp_path / "a").unlink()
+    (tmp_path / "a").mkdir()
+    assert restore.run(undo["id"]) == 1
+    assert "unchanged" not in capsys.readouterr().out
+
+
+def test_a_failed_write_leaves_no_half_file(tmp_path, person, monkeypatch, capsys):
+    (tmp_path / "a").write_bytes(b"gone")
+    (tmp_path / "b").write_bytes(b"old")
+    undo = judge("rm a b", tmp_path).undo
+    (tmp_path / "a").unlink()
+    (tmp_path / "b").write_bytes(b"newer")
+
+    def full(*args, **kwargs):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(restore.os, "utime", full)      # fails after the contents are written
+    person.append("yes")
+    assert restore.run(undo["id"]) == 1
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["b"]
+    assert (tmp_path / "b").read_bytes() == b"newer"
+
+
+def test_replacing_does_not_stop_at_the_hooks_time_limit(tmp_path, person, monkeypatch):
+    (tmp_path / "a").write_text("old")
+    undo = judge("rm a", tmp_path).undo
+    (tmp_path / "a").write_text("new")
+    monkeypatch.setattr(store, "MAX_SECONDS", 0.0)      # what a slow disk does to a large restore
+    person.append("overwrite")
+    assert restore.run(undo["id"]) == 0
+    assert (tmp_path / "a").read_text() == "old"
+
+
+def test_a_very_long_name_can_be_replaced(tmp_path, person):
+    name = "n" * 250
+    path = store.long_path(str(tmp_path / name))
+    Path(path).write_text("old")
+    undo = judge(f"rm {name}", tmp_path).undo
+    Path(path).write_text("new")
+    person.append("overwrite")
+    assert restore.run(undo["id"]) == 0
+    assert Path(path).read_text() == "old"

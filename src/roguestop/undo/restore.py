@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import secrets
 import shutil
 import stat
 import sys
@@ -14,10 +15,12 @@ from typing import Any
 from ..audit import AuditLog
 from ..models import ToolCall
 from ..report import describe_args
-from .store import MAX_BYTES, RESTORING, folder, long_path, prune, snapshots, take
+from . import not_copied
+from .store import RESTORING, folder, long_path, prune, snapshots, take
 from .targets import Plan
 
 _SHOWN = 30
+_PERSON_SECONDS = 120.0
 
 
 def _load(identity: str) -> tuple[dict[str, Any], str] | None:
@@ -52,7 +55,7 @@ def _list(command: str) -> int:
             continue
         m = loaded[0]
         print(f"{row['id']}  {_age(time.time() - row['at']):>11}  {m.get('files', 0)} files"
-              + ("  PARTLY saved" if m.get("partial") else ""))
+              + ("  PARTLY saved" if m.get("partial") or m.get("skipped") else ""))
         print(f"          {describe_args(m.get('args'), 150)}\n          in {_text(str(m.get('cwd')))}")
     print(f"\nRestore one from your own terminal: {command} undo <id>")
     return 0
@@ -98,30 +101,46 @@ def _put(entry: dict[str, Any], data: Any, replace: bool) -> None:
     if entry["t"] == "d":
         os.makedirs(path, exist_ok=True)
         return
+    # Beside the file and short, so that a name of any length can be replaced.
+    spare = os.path.join(os.path.dirname(path), f".roguestop-{secrets.token_hex(4)}")
     if entry["t"] == "l":
+        os.symlink(entry["to"], spare if replace else path, target_is_directory=bool(entry.get("dir")))
         if replace:
-            os.remove(path)
-        os.symlink(entry["to"], path, target_is_directory=bool(entry.get("dir")))
+            _swap(spare, path)      # the file there now stays if the link can't be made
         return
     data.seek(entry["o"])
     content = data.read(entry["n"])
     if hashlib.sha256(content).hexdigest() != entry["h"]:
         raise OSError("the saved copy is damaged")
-    target = f"{path}.roguestop-{os.getpid()}" if replace else path
+    target = spare if replace else path
     fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)
-    with os.fdopen(fd, "wb") as fh:
-        fh.write(content)
-    os.utime(target, ns=(entry["mt"], entry["mt"]))
-    os.chmod(target, entry["m"])
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(content)
+        os.utime(target, ns=(entry["mt"], entry["mt"]))
+        os.chmod(target, entry["m"])
+    except BaseException:       # a full disk, say: half a file must not pass for the restored one
+        _discard(target)
+        raise
     if replace:
-        try:
-            if os.name == "nt":
-                os.chmod(path, stat.S_IWRITE)      # a read-only file can't be replaced there
-            os.replace(target, path)
-        finally:
-            if os.path.lexists(target):
-                os.chmod(target, stat.S_IWRITE | stat.S_IREAD)
-                os.remove(target)
+        _swap(target, path)
+
+
+def _swap(spare: str, path: str) -> None:
+    """Put `spare` where `path` is."""
+    try:
+        if os.name == "nt" and os.path.isfile(path) and not os.path.islink(path):
+            os.chmod(path, stat.S_IWRITE)      # a read-only file can't be replaced there
+        os.replace(spare, path)
+    finally:
+        if os.path.lexists(spare):
+            _discard(spare)
+
+
+def _discard(path: str) -> None:
+    if not os.path.islink(path):
+        os.chmod(path, stat.S_IWRITE | stat.S_IREAD)
+    os.remove(path)
 
 
 def _at_a_terminal() -> bool:
@@ -186,6 +205,8 @@ def _restore_from(identity: str, data: Any) -> int:
     print(f"Saved before: {describe_args(manifest.get('args'), 2000)}\n")
     if manifest.get("partial"):
         print("This copy is PARTIAL: " + "; ".join(manifest.get("why") or []) + "\n")
+    if skipped := not_copied(manifest.get("skipped") or [], _text):
+        print(f"Not in this copy: {skipped}.\n")
     for title, rows in (("Gone, to be restored", missing), ("Changed since, replaced only if you say so", differs)):
         if rows:
             print(f"{title} ({len(rows)}):")
@@ -196,7 +217,7 @@ def _restore_from(identity: str, data: Any) -> int:
     for e, why in blocked[:_SHOWN]:
         print(f"Left alone, {why}: {_text(e['p'])}")
     if not missing and not differs:
-        print("Nothing to restore: every saved file is there, unchanged.")
+        print("Nothing else to restore." if blocked else "Nothing to restore: every saved file is there, unchanged.")
         return 1 if blocked else 0
 
     todo: list[tuple[dict[str, Any], bool]] = []
@@ -205,10 +226,14 @@ def _restore_from(identity: str, data: Any) -> int:
     if differs and _ask(f"\nReplace the {len(differs)} changed with the saved versions? "
                         "The versions there now are saved first.", "overwrite"):
         current = Plan(paths={e["p"]: False for e in differs})
-        kept = take(current, ToolCall("undo", {"command": f"roguestop undo {identity}"}, cwd=manifest.get("cwd")))
-        sizes = sum(os.path.getsize(long_path(e["p"])) for e in differs if os.path.isfile(long_path(e["p"])))
+        try:        # a person is waiting, not an agent: take the time the copy needs
+            kept = take(current, ToolCall("undo", {"command": f"roguestop undo {identity}"}, cwd=manifest.get("cwd")),
+                        seconds=_PERSON_SECONDS)
+        except OSError as exc:
+            kept = {"status": "none", "why": [exc.strerror or str(exc)]}
         if not kept or kept["status"] != "saved":
-            print(f"The current versions could not all be saved ({sizes >> 20} MB, limit {MAX_BYTES >> 20} MB). Nothing replaced.")
+            reason = "; ".join((kept or {}).get("why") or []) or "they are gone"
+            print(f"The current versions could not all be saved ({_text(reason)}). Nothing replaced.")
         else:
             print(f"Current versions saved as {kept['id']}.")
             todo += [(e, True) for e in differs]
@@ -232,7 +257,7 @@ def _restore_from(identity: str, data: Any) -> int:
     print(f"Restored {done} file{'' if done == 1 else 's'}.")
     for line in failed:
         print("FAILED " + line)
-    return 1 if failed else 0
+    return 1 if failed or blocked else 0
 
 
 def run(identity: str | None = None, command: str = "") -> int:

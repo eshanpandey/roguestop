@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.5.1
+
+### Fixed
+
+Undo could say a copy was saved and still miss your file. That is fixed for these cases:
+
+* A folder that also held a Python environment (made with `python -m venv .`) or a `CACHEDIR.TAG` file. Installed packages and caches are still left out, and the question now tells you so.
+* A command that moved a file and then deleted or replaced it.
+* A command that changed folders and went back (`popd`, `cd -`).
+* Git commands that write over files git does not track, such as `git checkout -f`.
+
+`roguestop undo` itself is safer too. A full disk no longer leaves half a file behind, replacing many files is no longer cut off after one second, files with very long names can be restored, and it no longer says every file is unchanged when one could not be restored.
+
+### Changed
+
+* Writing a web page or stylesheet that links to Google Fonts no longer asks.
+* Releases are now built and published with tighter checks. Nothing changes in how RogueStop works.
+
 ## 0.5.0
 
 ### Added
