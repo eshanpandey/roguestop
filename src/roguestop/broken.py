@@ -42,7 +42,7 @@ def unattended(cwd=None):
 
 def turn_off():
     if os.environ.get("CLAUDE_PLUGIN_ROOT"):
-        return "To turn RogueStop off, type /plugin disable roguestop@roguestop and then /reload-plugins."
+        return "To turn RogueStop off, type /plugin disable roguestop@roguestop, press Esc to close the menu, then type /reload-plugins."
     return "To turn RogueStop off, run `roguestop uninstall` in your own terminal."
 
 
