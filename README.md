@@ -18,7 +18,7 @@ claude plugin marketplace add eshanpandey/roguestop && claude plugin install rog
 
 You need Python 3.10 or newer (the one that comes with macOS is older), and on Windows also [Git for Windows](https://git-scm.com/download/win).
 
-**Try it:** ask Claude to make a file called `scratch.txt` and then delete it with `rm`. Type `/roguestop:undo`, and paste the command it shows into your own terminal.
+**Try it:** ask Claude to make a file called `scratch.txt` and then delete it with `rm`. Type `/roguestop:undo`, and paste the command it shows into your own terminal. [More to try, and troubleshooting](https://github.com/eshanpandey/roguestop/blob/main/docs/EXAMPLES.md).
 
 ## What you get
 
@@ -46,7 +46,7 @@ On 37 public data-loss reports it had not been run against, version 0.4.3 stoppe
 
 The plugin runs its own Python code, included in this repository, on each prompt, tool call and tool result. It may run `git` to see what could be lost. It writes a log, session notes (including your recent prompts) and the undo copies to `~/.roguestop`. Copies are not encrypted and can hold secrets; delete that folder to remove everything.
 
-By default it sends nothing over the network. If you turn on the [optional classifier](https://github.com/eshanpandey/roguestop/blob/main/docs/CONFIGURATION.md#optional-classifier-stage) in your own policy, tool output goes to the model you chose: a local one through Ollama, or Anthropic's API with your `ANTHROPIC_API_KEY`.
+By default it sends nothing over the network. If you turn on the [optional classifier](https://github.com/eshanpandey/roguestop/blob/main/docs/CONFIGURATION.md#optional-classifier-stage) in your own policy, tool output goes to the model you chose: a local one through Ollama, or Anthropic's API with your `ANTHROPIC_API_KEY`. [Privacy](https://github.com/eshanpandey/roguestop/blob/main/PRIVACY.md).
 
 ## Other agents
 
