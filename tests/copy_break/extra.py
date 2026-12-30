@@ -46,7 +46,9 @@ class World:
         self.tool = tools.Rust(binary, self.project, self.env)
 
     def take(self, session="s1"):
-        return self.tool.hook("UserPromptSubmit", prompt="work", session=session)[1]
+        """The prompt, then the agent's first tool call, which is what must wait for the copy."""
+        said = self.tool.hook("UserPromptSubmit", prompt="work", session=session)[1]
+        return said + self.tool.hook("PreToolUse", tool_name="Bash", tool_input={"command": "true"}, session=session)[1]
 
     def stop(self, session="s1"):
         return self.tool.hook("Stop", session=session)[1]
@@ -60,7 +62,7 @@ class World:
         return self.tool.latest()
 
     def restore(self, ident=None, *flags):
-        return self.tool.cli("copies", "restore", ident or self.oldest(), "--all", "--project", str(self.project), *flags)
+        return self.tool.cli("copies", "restore", ident or self.oldest() or "none", "--all", "--project", str(self.project), *flags)
 
     def damage(self):
         for name in ("src", "data"):
@@ -85,6 +87,22 @@ def kill_tree(p):
     else:
         os.killpg(p.pid, 9)
     p.wait()
+
+
+def kill_copier(w) -> int:
+    """Kill every process still copying this project. Linux only: reads /proc."""
+    if not os.path.isdir("/proc"):
+        raise Skip("needs /proc to find the copier")
+    n = 0
+    for pid in filter(str.isdigit, os.listdir("/proc")):
+        try:
+            args = Path("/proc", pid, "cmdline").read_bytes()
+            if b"copies" in args and str(w.project).encode() in args + os.readlink(f"/proc/{pid}/cwd").encode():
+                os.kill(int(pid), 9)
+                n += 1
+        except OSError:
+            pass
+    return n
 
 
 def bulk(project: Path, files=20000, big_mb=300):
@@ -115,10 +133,11 @@ def killed_while_copying(w):
     bulk(w.project)
     before = fixture.picture(w.project)
     p = w.popen_hook()
-    time.sleep(0.4)
-    if p.poll() is not None:
-        raise Skip("the copy finished within 0.4 s")
-    kill_tree(p)
+    p.wait(timeout=60)
+    time.sleep(0.2)
+    killed = kill_copier(w)      # the copy may run on its own after the hook has returned
+    if not killed:
+        raise Skip("the copy had finished within 0.2 s")
     listed = w.listed()
     _, pre = w.tool.hook("PreToolUse", tool_name="Bash", tool_input={"command": "python wipe.py"})
     w.damage()

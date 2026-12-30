@@ -13,7 +13,7 @@ class Base:
 
     def hook(self, event, **fields):
         payload = {"hook_event_name": event, "session_id": fields.pop("session", "s1"), "cwd": str(self.project), **fields}
-        p = subprocess.run([self.binary, "hook", "claude-code"], input=json.dumps(payload), cwd=self.project,
+        p = subprocess.run([self.binary, "hook", "claude-code"], input=json.dumps(payload), cwd=self.project if self.project.is_dir() else self.project.parent,
                            env=self.env, capture_output=True, text=True, errors="replace", timeout=600)
         return p.returncode, p.stdout + p.stderr
 
@@ -133,6 +133,8 @@ class Rust(Base):
 
     def restore_more(self):
         ident = self.latest()
+        if ident is None:
+            return {"output": ""}
         _, out = self.cli("copies", "restore", ident, "--all", "--git", "--project", str(self.project))
         return {"output": out}
 
