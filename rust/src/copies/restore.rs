@@ -59,6 +59,8 @@ pub struct Changes {
     /// The copy taken when the task ended, if one was.
     pub end: Option<Header>,
     pub items: Vec<Item>,
+    /// Half-written files that a restore which was stopped left behind.
+    pub leftovers: Vec<String>,
 }
 
 /// The copy asked for, or the one before the latest task.
@@ -93,6 +95,11 @@ fn hash_file(path: &Path, max: u64) -> Option<String> {
     let mut hasher = Sha256::new();
     std::io::copy(&mut file, &mut hasher).ok()?;
     Some(hex(&hasher.finalize()))
+}
+
+/// A file being written by a restore. It is ours, not part of the project.
+fn leftover(path: &str) -> bool {
+    path.rsplit_once(".roguestop-restore-").is_some_and(|(_, pid)| !pid.is_empty() && pid.bytes().all(|b| b.is_ascii_digit()))
 }
 
 /// What is at `path`, not following a link anywhere on the way: under a folder that has become a link,
@@ -181,15 +188,16 @@ pub fn changes(store: &Store, id: Option<&str>, limits: &Limits) -> Result<Chang
     // What the copy could not look into may look new only because it was not listed.
     let known: HashSet<&str> = before.iter().map(|e| e.found.path.as_str()).collect();
     let blind: HashSet<&str> = before.iter().filter(|e| e.found.kind == Kind::Unread).map(|e| e.found.path.as_str()).collect();
+    let leftovers = now.iter().filter(|f| f.kind == Kind::File && leftover(&f.path) && !known.contains(f.path.as_str())).map(|f| f.path.clone()).collect();
     if !base.cut && !blind.contains("") {
         for found in &now {
             let path = found.path.as_str();
-            if matches!(found.kind, Kind::File | Kind::Link) && !known.contains(path) && !parent(path).any(|p| blind.contains(p)) {
+            if matches!(found.kind, Kind::File | Kind::Link) && !known.contains(path) && !leftover(path) && !parent(path).any(|p| blind.contains(p)) {
                 add(path, Change::Added, true, String::new(), None);
             }
         }
     }
-    Ok(Changes { base, end, items: items.into_values().collect() })
+    Ok(Changes { base, end, items: items.into_values().collect(), leftovers })
 }
 
 #[derive(Default)]
@@ -316,6 +324,11 @@ pub fn restore(store: &Store, id: &str, request: &Request, limits: &Limits) -> R
     for wanted in &request.paths {
         if !changes.items.iter().any(|i| selected(&i.path, std::slice::from_ref(wanted))) {
             out.skipped.push((wanted.clone(), "nothing there has changed since that copy".into()));
+        }
+    }
+    if !request.dry_run {
+        for path in &changes.leftovers {
+            let _ = std::fs::remove_file(store.root.join(path));
         }
     }
     let git_gone = std::fs::symlink_metadata(store.root.join(".git")).is_err();

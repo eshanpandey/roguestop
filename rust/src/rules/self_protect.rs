@@ -89,6 +89,10 @@ pub fn command(ctx: &Context) -> Vec<Finding> {
         if only_looks(segment) {
             continue;
         }
+        // For example, keeping copies for no days, or somewhere else.
+        if is_match(re!(r"\bROGUESTOP_\w+\s*="), segment) {
+            add(Severity::High, "Changes how RogueStop works or what it keeps", segment);
+        }
         if is_match(approves, segment) {
             add(Severity::Critical, "Approves something that only the user may approve", segment);
         }

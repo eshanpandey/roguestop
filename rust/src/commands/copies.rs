@@ -105,8 +105,8 @@ fn act(o: &Options, root: &Path) -> Result<i32, String> {
                 std::thread::sleep(std::time::Duration::from_secs(seconds));
             }
             let result = copies::take(root, &o.reason, &o.session, &limits).map_err(|e| e.to_string());
-            if o.hook && o.reason == "prompt" {
-                hook::finished(root, &o.session, &result);
+            if o.hook {
+                hook::finished(root, &o.session, &o.reason, &result);
             }
             let header = result?;
             taken(&header, o.json);
@@ -136,6 +136,7 @@ fn act(o: &Options, root: &Path) -> Result<i32, String> {
             }
         }
         "changes" => {
+            hook::wait_for_ends(&store);
             let found = restore::changes(&store, rest.first().map(String::as_str), &limits)?;
             if o.json {
                 let items: Vec<Value> = found.items.iter().map(restore::Item::to_json).collect();
@@ -169,6 +170,7 @@ fn act(o: &Options, root: &Path) -> Result<i32, String> {
                 return Err("name the files to restore, or give --all".into());
             }
             let request = Request { paths: paths.iter().map(|p| relative(root, p)).collect(), force: o.request.force, remove_added: o.request.remove_added, git: o.request.git, dry_run: o.request.dry_run };
+            hook::wait_for_ends(&store);
             let done = restore::restore(&store, id, &request, &limits)?;
             if o.json {
                 let skipped: Vec<Value> = done.skipped.iter().map(|(path, why)| json!({"path": path, "why": why})).collect();

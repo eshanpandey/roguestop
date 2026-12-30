@@ -321,3 +321,28 @@ fn opening_a_session_starts_the_first_copy() {
     b.wait_for("session");
     assert_eq!(b.json(&["copies", "take"], &[])["copy"]["new_files"], 0);
 }
+
+#[test]
+fn a_stopped_restore_leaves_nothing_behind_next_time() {
+    let b = setup();
+    b.write("d/a", "a");
+    let id = b.take(&[]);
+    b.write("d/a.roguestop-restore-4321", "half");
+    std::fs::remove_file(b.work.join("d/a")).unwrap();
+    assert_eq!(b.changes(&id), [("deleted".into(), "d/a".into())]);
+    b.json(&["copies", "restore", &id, "--all"], &[]);
+    assert_eq!((b.read("d/a"), b.read("d/a.roguestop-restore-4321")), ("a".into(), "<gone>".into()));
+}
+
+#[test]
+fn asking_right_after_the_task_waits_for_its_end() {
+    let b = setup();
+    b.write("notes", "original");
+    b.hook("UserPromptSubmit", &[]);
+    b.hook("PreToolUse", &[]);
+    b.write("notes", "agent");
+    b.hook("Stop", &[("ROGUESTOP_TEST_COPY_DELAY", "2")]);
+    let id = b.json(&["copies", "list"], &[])["copies"][0]["id"].as_str().unwrap().to_string();
+    let done = b.json(&["copies", "restore", &id, "--all"], &[]);
+    assert_eq!(done["restored"], json!(["notes"]), "{done}");
+}

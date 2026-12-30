@@ -103,7 +103,25 @@ pub fn after_task(cwd: Option<&str>, session: &str) -> Option<String> {
     if !store.dir.join("snaps").is_dir() {
         return None;
     }
-    detached(&root, session, "stop").err().map(|e| format!("RogueStop could not record how this task ended: {e}"))
+    let ending = file(&store, "ending", session);
+    let started = put(&ending, "").and_then(|()| detached(&root, session, "stop"));
+    started.err().map(|e| {
+        let _ = std::fs::remove_file(&ending);
+        format!("RogueStop could not record how this task ended: {e}")
+    })
+}
+
+/// A task's last copy may still be on its way when the user asks what changed. Wait for it, so that the
+/// answer is not "that task's end was not seen". One that has taken a minute is not coming.
+pub fn wait_for_ends(store: &Store) {
+    let until = Instant::now() + Duration::from_secs(30);
+    let coming = || std::fs::read_dir(&store.dir).into_iter().flatten().flatten().any(|f| {
+        f.file_name().to_string_lossy().starts_with("ending-")
+            && f.metadata().and_then(|m| m.modified()).is_ok_and(|t| t.elapsed().map_or(true, |a| a < Duration::from_secs(60)))
+    });
+    while coming() && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(20));
+    }
 }
 
 fn reads_only(tool: &str) -> bool {
@@ -151,8 +169,14 @@ fn once(folder: &Path, what: &str, session: &str, message: &str) -> Option<Strin
 }
 
 /// Called by the copier when it is done, successfully or not.
-pub fn finished(root: &Path, session: &str, result: &Result<super::store::Header, String>) {
+pub fn finished(root: &Path, session: &str, reason: &str, result: &Result<super::store::Header, String>) {
     let store = Store::open(root);
+    if reason == "stop" {
+        let _ = std::fs::remove_file(file(&store, "ending", session));
+    }
+    if reason != "prompt" {
+        return;
+    }
     let overran = file(&store, "overran", session).exists();
     let message = match result {
         Err(e) => Some(format!("RogueStop could not copy your project before this task: {e}")),
