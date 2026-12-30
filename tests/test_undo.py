@@ -352,7 +352,8 @@ def test_a_project_that_is_its_own_virtual_environment(tmp_path, person, package
     verdict = judge("rm -rf app", tmp_path)
     assert verdict.undo["status"] == "saved" and verdict.undo["skipped"] == [["packages", "app"]], verdict.undo
     assert "Only some of this can be undone" in plain._undo_line(verdict, [plain.Said("", "", files=True)], "rm -rf app")
-    before = {k: v for k, v in tree(app).items() if not k.startswith(packages + "/")}
+    # Windows and macOS see `Lib` and the `lib` made above as one folder, listed under the first name.
+    before = {k: v for k, v in tree(app).items() if not k.lower().startswith(packages.lower() + "/")}
     wipe(app)
     person.append("yes")
     assert restore.run(verdict.undo["id"]) == 0
