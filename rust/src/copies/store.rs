@@ -404,6 +404,13 @@ impl Store {
                 let _ = std::fs::remove_file(self.snap_path(&header.id));
             }
         }
+        for file in std::fs::read_dir(&self.dir).into_iter().flatten().flatten() {
+            let name = file.file_name();
+            let listed = name.to_str().and_then(|n| n.strip_prefix("list-")?.strip_suffix(".json"));
+            if listed.is_some_and(|id| !ids.contains(id)) {
+                let _ = std::fs::remove_file(file.path());
+            }
+        }
         let keep: Vec<Header> = self.headers();
         let mut packs = HashSet::new();
         let mut unreadable = false;

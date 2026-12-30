@@ -98,7 +98,7 @@ fn a_task_can_be_taken_back_whatever_did_it() {
     std::fs::remove_file(b.work.join(".env")).unwrap();
     b.write("same.txt", "two");
     b.write("made/new.txt", "new");
-    assert_eq!(b.hook("Stop", &[]), "");
+    assert!(b.hook("Stop", &[]).contains("Deleted: .env"));
     b.wait_for("stop");
     let id = b.json(&["copies", "list"], &[])["copies"][0]["id"].as_str().unwrap().to_string();
     let done = b.json(&["copies", "restore", &id, "--all"], &[]);
@@ -345,4 +345,46 @@ fn asking_right_after_the_task_waits_for_its_end() {
     let id = b.json(&["copies", "list"], &[])["copies"][0]["id"].as_str().unwrap().to_string();
     let done = b.json(&["copies", "restore", &id, "--all"], &[]);
     assert_eq!(done["restored"], json!(["notes"]), "{done}");
+}
+
+#[test]
+fn a_task_ends_with_a_plain_list_that_can_be_undone_line_by_line() {
+    let b = setup();
+    (0..3).for_each(|i| b.write(&format!("photos/{i}.jpg"), "jpg"));
+    b.write("budget.txt", "100");
+    b.write("notes.txt", "old");
+    b.hook("UserPromptSubmit", &[]);
+    b.hook("PreToolUse", &[]);
+    std::fs::remove_dir_all(b.work.join("photos")).unwrap();
+    std::fs::remove_file(b.work.join("budget.txt")).unwrap();
+    b.write("notes.txt", "new");
+    b.write("out/summary.md", "s");
+    let shown: Value = serde_json::from_str(&b.hook("Stop", &[])).unwrap();
+    let text = shown["systemMessage"].as_str().unwrap();
+    for line in ["1. Deleted: a folder with 3 files in it: photos", "2. Deleted: budget.txt", "3. Changed: notes.txt", "4. New: a folder with 1 file in it: out"] {
+        assert!(text.contains(line), "{text}");
+    }
+    assert!(!text.contains("roguestop") && !text.contains("copies"), "no commands for the user: {text}");
+    // The agent is told how, with the next prompt, and only once.
+    let next: Value = serde_json::from_str(&b.hook("UserPromptSubmit", &[])).unwrap();
+    let context = next["hookSpecificOutput"]["additionalContext"].as_str().unwrap().to_string();
+    assert!(next.get("systemMessage").is_none(), "{next}");
+    assert!(!b.hook("UserPromptSubmit", &[]).contains("additionalContext"));
+    let id = context.split(" copies undo ").nth(1).unwrap().split(' ').next().unwrap();
+    let done = b.json(&["copies", "undo", id, "1", "4"], &[]);
+    assert_eq!(done["ok"], true, "{done}");
+    assert_eq!((b.read("photos/2.jpg"), b.read("out/summary.md"), b.read("budget.txt")), ("jpg".into(), "<gone>".into(), "<gone>".into()));
+    assert!(!b.work.join("out").exists());
+    b.json(&["copies", "undo", id, "all"], &[]);
+    assert_eq!((b.read("budget.txt"), b.read("notes.txt")), ("100".into(), "old".into()));
+    assert_eq!(b.json(&["copies", "undo", id, "9"], &[])["ok"], false);
+}
+
+#[test]
+fn a_task_that_changed_nothing_says_nothing() {
+    let b = setup();
+    b.write("a", "a");
+    b.hook("UserPromptSubmit", &[]);
+    b.hook("PreToolUse", &[]);
+    assert_eq!(b.hook("Stop", &[]), "");
 }

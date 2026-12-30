@@ -1,7 +1,10 @@
 //! Copies from the agent's hooks: start one when a prompt is sent, hold the agent's first change until it
 //! is done, take another when the agent stops, and say plainly when a copy is missing something.
 
+use super::list::{self, List};
+use super::restore;
 use super::store::{hex, Store};
+use super::Limits;
 use crate::home;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -104,11 +107,49 @@ pub fn after_task(cwd: Option<&str>, session: &str) -> Option<String> {
         return None;
     }
     let ending = file(&store, "ending", session);
-    let started = put(&ending, "").and_then(|()| detached(&root, session, "stop"));
-    started.err().map(|e| {
+    let _ = std::fs::remove_file(file(&store, "last", session));
+    if let Err(e) = put(&ending, "").and_then(|()| detached(&root, session, "stop")) {
         let _ = std::fs::remove_file(&ending);
-        format!("RogueStop could not record how this task ended: {e}")
+        return Some(format!("RogueStop could not record how this task ended: {e}"));
+    }
+    let until = Instant::now() + wait_for();
+    while ending.exists() && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    // Not ready: it is shown with the next prompt instead.
+    show(&store, session, "shown")
+}
+
+/// The list of the last task's changes, if it has not been given to this audience yet.
+fn show(store: &Store, session: &str, audience: &str) -> Option<String> {
+    let copy = std::fs::read_to_string(file(store, "last", session)).ok()?;
+    let list = List::load(store, &copy)?;
+    once(&store.dir, audience, session, &copy)?;
+    Some(match audience {
+        "shown" => list.text(),
+        _ => {
+            let program = std::env::current_exe().map_or_else(|_| "roguestop".into(), |p| p.to_string_lossy().into_owned());
+            list.for_agent(&program, &store.root.to_string_lossy())
+        }
     })
+}
+
+/// With a prompt: what to tell the user that they have not seen, and what to tell the agent.
+pub fn last_list(cwd: Option<&str>, session: &str) -> (Option<String>, Option<String>) {
+    let Ok(root) = project(cwd) else { return (None, None) };
+    let store = Store::open(&root);
+    (show(&store, session, "shown"), show(&store, session, "agent"))
+}
+
+/// Called by the copy taken when the agent stops: write down what the task changed.
+fn write_list(store: &Store, session: &str) {
+    let task = store.headers().into_iter().rev().find(|h| h.reason == "prompt" && h.session == session);
+    let Some(task) = task else { return };
+    let Ok(changes) = restore::changes(store, Some(&task.id), &Limits::from_env()) else { return };
+    let list = list::build(&changes, &|folder| store.root.join(folder).is_dir());
+    if !list.is_empty() && list.save(store).is_ok() {
+        let _ = put(&file(store, "last", session), &list.copy);
+    }
 }
 
 /// A task's last copy may still be on its way when the user asks what changed. Wait for it, so that the
@@ -172,6 +213,7 @@ fn once(folder: &Path, what: &str, session: &str, message: &str) -> Option<Strin
 pub fn finished(root: &Path, session: &str, reason: &str, result: &Result<super::store::Header, String>) {
     let store = Store::open(root);
     if reason == "stop" {
+        write_list(&store, session);
         let _ = std::fs::remove_file(file(&store, "ending", session));
     }
     if reason != "prompt" {

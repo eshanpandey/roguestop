@@ -4,6 +4,7 @@
 //! `undo/`, which reads a command and copies what it expects to lose, nothing here has to be guessed.
 
 pub mod hook;
+pub mod list;
 pub mod restore;
 pub mod store;
 pub mod walk;

@@ -108,6 +108,9 @@ from `undo/`, which reads a command and copies what it expects to lose.
   under `lib/`, `__pycache__`, tool caches and Cargo's build subfolders, which are named.
 - Restore copies what is there first, so it can be undone; it leaves later edits, new files and git's
   records alone unless asked.
+- When the agent stops, the user is shown a numbered list of what changed (`copies/list.rs`). The agent
+  gets the same list with the next prompt, so "undo 2" in plain words becomes `copies undo <copy> 2`,
+  which asks for approval. A list that was not ready in 4 s is shown with the next prompt.
 - Command line: `roguestop copies take | list | changes [ID] | restore ID (PATH...|--all) | delete`,
   all with `--json`.
 - Limits: deleting your home folder deletes the copies too. On Windows a rewrite that keeps a file's

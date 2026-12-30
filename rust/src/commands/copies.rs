@@ -1,5 +1,6 @@
 //! `roguestop copies`: list the automatic copies of a project, see what changed, and get files back.
 
+use crate::copies::list::List;
 use crate::copies::restore::{self, Request};
 use crate::copies::store::{now_ms, Header, Store};
 use crate::copies::{self, hook, Limits};
@@ -9,6 +10,7 @@ use std::path::{Path, PathBuf};
 const USAGE: &str = "Usage: roguestop copies take|list|changes [ID]|restore ID (PATH...|--all)|delete (ID|--all)
   --project DIR     the folder (default: the one you are in)
   --json            machine-readable output
+  undo ID NUMBERS|all   the numbered lines of the list shown after a task (--anyway: over your later edits)
   restore: --dry-run  --force (overwrite your later edits)  --remove-added  --git";
 
 #[derive(Default)]
@@ -37,7 +39,7 @@ fn options(args: &[String]) -> Option<Options> {
             "--json" => o.json = true,
             "--all" => o.all = true,
             "--hook" => o.hook = true,
-            "--force" => o.request.force = true,
+            "--force" | "--anyway" => o.request.force = true,
             "--remove-added" => o.request.remove_added = true,
             "--git" => o.request.git = true,
             "--dry-run" => o.request.dry_run = true,
@@ -88,6 +90,24 @@ fn taken(header: &Header, json_output: bool) {
     if !header.left_out.is_empty() {
         println!("Not copied, because they can be installed or built again: {}", header.left_out.join(", "));
     }
+}
+
+/// `undo ID 2 3`: the numbered lines of the list the user was shown.
+fn undo_request(store: &Store, id: &str, words: &[String], given: &Request) -> Result<Request, String> {
+    let list = List::load(store, id).ok_or("there is no list of changes for that copy; use `copies changes` and `copies restore`")?;
+    let all = words.iter().any(|w| w == "all");
+    let mut paths = vec![];
+    for (n, line) in list.lines.iter().enumerate() {
+        if all || words.iter().any(|w| w.trim_end_matches([',', '.']).parse() == Ok(n + 1)) {
+            paths.extend(line.paths.clone());
+        }
+    }
+    let known = |w: &String| w == "all" || w.trim_end_matches([',', '.']).parse::<usize>().is_ok_and(|n| n >= 1 && n <= list.lines.len());
+    if paths.is_empty() || !words.iter().all(known) {
+        return Err(format!("say which lines of the list to undo, from 1 to {}, or all", list.lines.len()));
+    }
+    // Only what was on the list is touched, so removing new files among them is what was asked for.
+    Ok(Request { paths, force: given.force, remove_added: true, git: true, dry_run: given.dry_run })
 }
 
 /// Exit code when the command ran, but something is not saved or could not be put back.
@@ -164,12 +184,16 @@ fn act(o: &Options, root: &Path) -> Result<i32, String> {
                 println!("That copy is incomplete, so there may be more: {}", found.base.missing.join("; "));
             }
         }
-        "restore" => {
-            let (Some(id), paths) = (rest.first(), rest.get(1..).unwrap_or_default()) else { return Err(USAGE.into()) };
-            if paths.is_empty() != o.all {
-                return Err("name the files to restore, or give --all".into());
-            }
-            let request = Request { paths: paths.iter().map(|p| relative(root, p)).collect(), force: o.request.force, remove_added: o.request.remove_added, git: o.request.git, dry_run: o.request.dry_run };
+        "restore" | "undo" => {
+            let (Some(id), words) = (rest.first(), rest.get(1..).unwrap_or_default()) else { return Err(USAGE.into()) };
+            let request = if command == "undo" {
+                undo_request(&store, id, words, &o.request)?
+            } else {
+                if words.is_empty() != o.all {
+                    return Err("name the files to restore, or give --all".into());
+                }
+                Request { paths: words.iter().map(|p| relative(root, p)).collect(), force: o.request.force, remove_added: o.request.remove_added, git: o.request.git, dry_run: o.request.dry_run }
+            };
             hook::wait_for_ends(&store);
             let done = restore::restore(&store, id, &request, &limits)?;
             if o.json {

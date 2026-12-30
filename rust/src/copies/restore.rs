@@ -36,6 +36,7 @@ pub struct Item {
     /// Changed after the task ended, so it may be the user's own work. `None` when the end was not seen.
     pub edited_after: Option<bool>,
     pub note: String,
+    pub kind: Kind,
     before: Option<Entry>,
 }
 
@@ -61,6 +62,8 @@ pub struct Changes {
     pub items: Vec<Item>,
     /// Half-written files that a restore which was stopped left behind.
     pub leftovers: Vec<String>,
+    /// The folders that were there before.
+    pub folders: Vec<String>,
 }
 
 /// The copy asked for, or the one before the latest task.
@@ -163,7 +166,8 @@ pub fn changes(store: &Store, id: Option<&str>, limits: &Limits) -> Result<Chang
     let mut items = BTreeMap::new();
     let mut add = |path: &str, change: Change, saved: bool, note: String, entry: Option<&Entry>| {
         let edited_after = after.as_ref().map(|a| !matches_entry(&store.root, path, a.get(path), end_time));
-        items.insert(path.to_string(), Item { path: path.into(), change, saved, edited_after, note, before: entry.cloned() });
+        let kind = entry.map_or(Kind::File, |e| e.found.kind);
+        items.insert(path.to_string(), Item { path: path.into(), change, saved, edited_after, note, kind, before: entry.cloned() });
     };
     // Folders that held something: putting a file back makes them again, so they are not listed.
     let filled: HashSet<&str> = before.iter().flat_map(|e| parent(&e.found.path)).collect();
@@ -197,7 +201,8 @@ pub fn changes(store: &Store, id: Option<&str>, limits: &Limits) -> Result<Chang
             }
         }
     }
-    Ok(Changes { base, end, items: items.into_values().collect(), leftovers })
+    let folders = before.iter().filter(|e| e.found.kind == Kind::Folder).map(|e| e.found.path.clone()).collect();
+    Ok(Changes { base, end, items: items.into_values().collect(), leftovers, folders })
 }
 
 #[derive(Default)]
