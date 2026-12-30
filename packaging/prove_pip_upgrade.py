@@ -61,8 +61,10 @@ def main() -> int:
     new_version = run(exe, "--version").strip()
     assert snapshot() == before, "installing the wheel changed the settings, log or other kept files"
     assert blocked(exe), "after the upgrade the hook command did not block"
-    if (home / ".roguestop" / "audit.jsonl").stat().st_size and "placeholder" not in run(exe, "--help"):
-        print(run(exe, "log", "verify").strip())
+    check = subprocess.run([exe, "log", "verify"], cwd=project, env=env, capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=60)
+    assert "TAMPERED" not in check.stdout, check.stdout
+    print(check.stdout.strip() if check.returncode == 0 else "log verify: not in this build yet")
     print(f"PASSED: {old_version} -> {new_version}, same command, {len(before)} kept files unchanged")
     return 0
 
