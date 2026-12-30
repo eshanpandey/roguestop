@@ -25,7 +25,7 @@ Report privately if someone could use it on purpose to get past RogueStop. For e
 
 An ordinary command that it simply missed, or a safe one that it stopped, can go in a [public issue](https://github.com/eshanpandey/roguestop/issues/new/choose).
 
-The [limits listed in the README](README.md#limits) are already known. A new, concrete example of one is still welcome.
+The [limits listed in the README](docs/LIMITS.md) are already known. A new, concrete example of one is still welcome.
 
 ## What happens next
 

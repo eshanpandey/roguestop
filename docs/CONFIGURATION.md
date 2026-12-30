@@ -32,7 +32,16 @@ roguestop allow --list            # what you have allowed; --remove CODE to undo
 
 With the plugin, type `/roguestop:allow` in Claude Code instead. It lists the codes and shows the full command to paste, because plugins don't put anything on your PATH.
 
-This covers one exact command in one folder, so allowing `git push -f origin my-branch` doesn't allow any other push or delete. It asks again if the rules see the command doing something new, for example because a script it runs has changed. It can't unblock critical actions, anything that follows injected instructions, or changes to RogueStop itself. Nothing in a project can add to the list, and an agent can't either without getting around the rules: see [Limits](../README.md#limits). `rm -rf $DIR`, where the target is only known when it runs, can be allowed once but not always.
+This covers one exact command in one folder, so allowing `git push -f origin my-branch` doesn't allow any other push or delete. It asks again if the rules see the command doing something new, for example because a script it runs has changed. It can't unblock critical actions, anything that follows injected instructions, or changes to RogueStop itself. Nothing in a project can add to the list, and an agent can't either without getting around the rules: see [Limits](LIMITS.md). `rm -rf $DIR`, where the target is only known when it runs, can be allowed once but not always.
+
+## Update and uninstall
+
+| | Update | Uninstall |
+| --- | --- | --- |
+| Plugin | In a terminal: `claude plugin marketplace update roguestop`, then `claude plugin update roguestop@roguestop`, then restart Claude Code | `/plugin uninstall roguestop@roguestop` |
+| Package | `pipx upgrade roguestop` or `uv tool upgrade roguestop` | `roguestop uninstall` **first**, then `pipx uninstall roguestop` or `uv tool uninstall roguestop` |
+
+`roguestop uninstall` takes the hooks out of your agents. If you removed the package first, Gemini CLI and Copilot CLI refuse every command because the hook they call is gone: `uvx roguestop uninstall` fixes that. Your log and any undo copies stay in `~/.roguestop` until you delete them.
 
 ## Undo
 
@@ -43,7 +52,7 @@ roguestop undo           # what was saved, with ids
 roguestop undo 1a2b3c4d  # put it back; only works in your own terminal
 ```
 
-With the plugin, there is nothing called `roguestop` on your PATH. Use the command shown in the prompt.
+With the plugin, there is nothing called `roguestop` on your PATH. Type `/roguestop:undo` in Claude Code to see the copies and the command to paste into your own terminal. A prompt that saved a copy shows the command too.
 
 Restoring never replaces a file that exists unless you type `overwrite`, and it saves the current version first.
 
@@ -118,7 +127,7 @@ classifier:
 
 If the classifier fails (for example, Ollama isn't running), RogueStop logs the error and carries on with the rules.
 
-**The judge doesn't hold the agent up.** By default it runs in the background: RogueStop answers each tool call at once on its rules, scores the output on a worker thread or process, and applies the verdict to the session's later calls. A slow judge adds nothing to the time a hook takes ([about 0.1 to 0.2 seconds on Linux, longer on Windows](../README.md#how-well-does-it-work)). If the agent acts on an injected output before the judge has finished, that one action is judged on the rules alone. Agents usually spend seconds on their next model turn, so the verdict is normally in place first.
+**The judge doesn't hold the agent up.** By default it runs in the background: RogueStop answers each tool call at once on its rules, scores the output on a worker thread or process, and applies the verdict to the session's later calls. A slow judge adds nothing to the time a hook takes ([about 0.1 to 0.2 seconds on Linux, longer on Windows](RESULTS.md)). If the agent acts on an injected output before the judge has finished, that one action is judged on the rules alone. Agents usually spend seconds on their next model turn, so the verdict is normally in place first.
 
 **What it buys.** With the local `ollama` judge (qwen2.5:7b) on a held-out plain-language template, malicious calls caught went from 28.5% to 48.0% and attacked sessions caught from 37.4% to 64.0%. Benign calls flagged rose from 1.0% to 7.5%. The new default, `on_flag: watch`, brings that to 3.2% for a few points of recall (43.8% caught when re-scored). That figure was measured on the same template that showed the problem, so it still needs confirming on fresh data ([details](../EVALUATION.md)). Each scored output takes about 5–6 seconds on a 4 GB laptop GPU. The other backends are not yet measured.
 

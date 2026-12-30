@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+* The plugin has a `/roguestop:undo` command that lists saved copies.
+* The README and descriptions lead with undo; limits and results moved to `docs/`.
+
 ## 0.5.1
 
 ### Fixed

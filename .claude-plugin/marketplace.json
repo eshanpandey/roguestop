@@ -5,13 +5,13 @@
     "url": "https://github.com/eshanpandey"
   },
   "metadata": {
-    "description": "RogueStop: a runtime guard that flags and blocks rogue AI agent behaviour."
+    "description": "Get back files your AI coding agent deleted: saves a copy before a command deletes or overwrites them, and asks or blocks before dangerous ones."
   },
   "plugins": [
     {
       "name": "roguestop",
       "source": "./",
-      "description": "Checks every Claude Code tool call before it runs and blocks or asks about rogue actions, with a tamper-evident audit log.",
+      "description": "Get back files your AI coding agent deleted: saves a copy before a command deletes or overwrites them, and asks or blocks before dangerous ones.",
       "version": "0.5.1",
       "category": "security",
       "homepage": "https://github.com/eshanpandey/roguestop"

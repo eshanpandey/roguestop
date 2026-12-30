@@ -18,6 +18,23 @@ There are four ways in, from most to least precise:
 
 Use hooks where the agent has them; add the API proxy for agents that don't.
 
+## Install for Codex, Gemini CLI, Copilot CLI or Cursor
+
+You need Python 3.10 or newer.
+
+```bash
+pipx install roguestop             # or: uv tool install roguestop
+roguestop setup                    # adds hooks to every coding agent found on this machine
+roguestop doctor                   # checks that they are in place
+roguestop check "git reset --hard" # prints ASK; nothing is run
+```
+
+Then restart your agents. Codex also asks you to approve the new hooks when it starts.
+
+* **`roguestop: command not found`?** Run `pipx ensurepath` (or `uv tool update-shell`), open a new terminal and carry on from `roguestop setup`.
+* **`externally-managed-environment`?** That is your system's Python refusing plain `pip install`. Use pipx or uv as above.
+* **Don't use `uvx` for setup.** Agents call `roguestop` by name later, so it has to stay installed.
+
 ## Works with
 
 | You use | Set it up with | How it's tested |
@@ -33,6 +50,8 @@ Use hooks where the agent has them; add the API proxy for agents that don't.
 | Your own Python agent | `roguestop.sdk.RogueStop` | unit tests |
 
 The CLI end-to-end tests drive each real agent with a scripted fake model that asks for a dangerous command, then check that the command never ran and that the agent told the model why. No API keys are involved. Per-agent caveats and what each mode can't see are below.
+
+**Systems:** the tests run on Linux, Windows and macOS in CI. Linux is the best tried. Windows has been tried on one real PC. macOS has only been tried in CI, not on anyone's own Mac.
 
 ## Protect a coding agent with hooks
 
