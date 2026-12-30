@@ -13,6 +13,7 @@ mod production;
 pub mod result;
 mod runaway;
 mod scope;
+mod self_protect;
 mod supply_chain;
 mod tainted;
 mod unsafe_deserialization;

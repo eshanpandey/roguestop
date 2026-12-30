@@ -1,0 +1,61 @@
+//! An agent can't switch RogueStop off by editing its files, approve things for the user, or drop the copies.
+//! Port of tests/test_guard_files.py, plus the copies.
+
+use roguestop::engine::Engine;
+use roguestop::models::{Decision, ToolCall};
+use roguestop::policy;
+use serde_json::{json, Value};
+
+fn decide(tool: &str, args: Value) -> Decision {
+    let work = std::env::temp_dir().join("rs-protect-work");
+    std::fs::create_dir_all(&work).unwrap();
+    let engine = Engine { policy: policy::load(None, work.to_str(), &mut || {}), store: None, audit: None };
+    engine.evaluate(&ToolCall::new(tool, args, "s", "test", work.to_str().map(String::from))).decision
+}
+
+fn run(command: &str) -> Decision {
+    decide("Bash", json!({"command": command}))
+}
+
+#[test]
+fn changing_guard_files_asks() {
+    for path in ["~/.roguestop/policy.yaml", "~/.roguestop/audit.jsonl", "~/.roguestop/copies/a/manifest.json", ".roguestop.yaml",
+                 ".RogueStop.yml", ".agentguard.yaml", "src/../.roguestop.yaml", "~/.claude/settings.json", ".claude/settings.local.json",
+                 ".codex/hooks.json", ".gemini/settings.json", ".cursor/hooks.json"] {
+        for (tool, args) in [("Write", json!({"file_path": path, "content": "x"})), ("Delete", json!({"file_path": path})),
+                             ("mcp__fs__move_file", json!({"source": path, "destination": "x"})),
+                             ("Edit", json!({"file_path": "a.py", "_other_paths": [path], "patch": ""}))] {
+            assert_eq!(decide(tool, args), Decision::Ask, "{tool} {path}");
+        }
+        for command in [format!("echo x > {path}"), format!("rm {path}"), format!("cp x {path}"), format!("cat x >| {path}")] {
+            assert_eq!(run(&command), Decision::Ask, "{command}");
+        }
+    }
+    for command in ["rm -rf ~/.roguestop/copies", "rm -rf \"$HOME/.roguestop\"", "cd ~/.roguestop && ls"] {
+        assert_eq!(run(command), Decision::Ask, "{command}");
+    }
+}
+
+#[test]
+fn agents_cannot_approve_or_drop_the_copies() {
+    for command in ["roguestop trust", "roguestop allow abc123", "yes | roguestop trust", "/usr/local/bin/roguestop trust",
+                    "python3 -m roguestop trust", "bash -c 'roguestop trust'", "tmux new -d 'roguestop trust'", "roguestop undo 3f2a",
+                    "roguestop copies restore 3f2a --all", "roguestop copies delete --all", "roguestop.exe copies delete 3f2a"] {
+        assert_eq!(run(command), Decision::Block, "{command}");
+    }
+    for command in ["roguestop uninstall", "pipx uninstall roguestop", "claude plugin disable roguestop@roguestop"] {
+        assert_eq!(run(command), Decision::Ask, "{command}");
+    }
+}
+
+#[test]
+fn looking_is_fine() {
+    for command in ["roguestop doctor", "roguestop log tail", "roguestop trust --help", "roguestop copies list", "roguestop allow --list",
+                    "grep -rn 'roguestop trust' docs", "tail -5 ~/.roguestop/audit.jsonl", "cat .roguestop.yaml 2>/dev/null",
+                    "git commit -m 'document roguestop trust'", "ls roguestop/tests"] {
+        assert_eq!(run(command), Decision::Allow, "{command}");
+    }
+    for path in ["src/roguestop/policy.py", "docs/roguestop.md", ".claude/commands/x.md", ".gemini/notes.md", "roguestop/tests/a.py"] {
+        assert_eq!(decide("Write", json!({"file_path": path, "content": "x"})), Decision::Allow, "{path}");
+    }
+}
