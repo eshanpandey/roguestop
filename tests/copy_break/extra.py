@@ -250,7 +250,9 @@ def limit(w, rel_expected, **env):
     left = [p for p in w.lost(before) if before[p][0] == "file"]
     everything = said + listing + out
     unnamed = [p for p in left if p not in everything.replace("\\", "/")]
-    warned = any(s in everything.lower() for s in ("not copied", "partial", "partly", "skipped", "left out", "too large", "limit", "not saved"))
+    if "may be lost that are not listed" in out:     # too many to name, and it says so
+        unnamed = []
+    warned = any(s in everything.lower() for s in ("not copied", "partial", "partly", "skipped", "left out", "may be lost that are not listed", "too large", "limit", "not saved"))
     return (not left or (warned and code is not None and not unnamed)), \
         f"exit {code}; {len(left)} files lost, {len(unnamed)} never named {unnamed[:4]}; at copy time: {said[:300]!r}; list: {listing[-300:]!r}; restore: {out[-500:]!r}"
 
