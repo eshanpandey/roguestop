@@ -32,6 +32,13 @@ copies, which until W2/W3 exist can only cover file tools and a plain path match
 2. Meanwhile W7, W9, W10, W11, W8 (none need the shell).
 3. Then W3, W4, W5a, W5b, W6 in parallel.
 
+## Plugin notes for W9 and W10 (from the packaging work)
+
+- Accept `verify` and `tail` as well as `log verify` and `log tail`, like `scripts/roguestop_lite.py`; the slash
+  commands also call `report --format md`, `status`, `check` and `allow`.
+- When `CLAUDE_PLUGIN_ROOT` is set, "run roguestop allow/undo" must print the program's full path
+  (see `_command()` in `allow.py`): the plugin puts nothing on PATH.
+
 ## For every item
 
 - Port the matching tests too; `bench/compare.py` shows the pattern for checking against Python.
