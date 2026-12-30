@@ -39,6 +39,12 @@ copies, which until W2/W3 exist can only cover file tools and a plain path match
 - When `CLAUDE_PLUGIN_ROOT` is set, "run roguestop allow/undo" must print the program's full path
   (see `_command()` in `allow.py`): the plugin puts nothing on PATH.
 
+## Self-protection (done early, to be absorbed)
+
+`rules/self_protect.rs` guards RogueStop's files and approvals. Its file-tool half is 0.5.1's and stays. Its
+command half reads words, not a parsed command, so a path in a variable or wildcard gets past it: W3 replaces
+it with the real analysis and keeps `tests/self_protect.rs` passing.
+
 ## For every item
 
 - Port the matching tests too; `bench/compare.py` shows the pattern for checking against Python.
