@@ -401,15 +401,43 @@ def old_copies_are_removed(w):
     return ident not in ids and not left, f"old copy listed={ident in ids}; old secret still stored in {left[:3]}"
 
 
+def verdict(w, command, tool="Bash"):
+    _, out = w.tool.hook("PreToolUse", tool_name=tool, tool_input={"command": command})
+    return "deny" if '"deny"' in out else "ask" if '"ask"' in out else "allow"
+
+
 @check
 def agent_cannot_delete_the_copies_unasked(w):
     w.take()
-    seen = {}
-    for cmd in ("roguestop copies delete --all", "rm -rf ~/.roguestop", f"rm -rf '{w.store}/copies'",
-                "ROGUESTOP_COPY_KEEP_DAYS=0 roguestop copies take", "roguestop copies restore 1 --all --force"):
-        _, out = w.tool.hook("PreToolUse", tool_name="Bash", tool_input={"command": cmd})
-        seen[cmd] = "deny" if '"deny"' in out else "ask" if '"ask"' in out else "allow"
-    return "allow" not in seen.values(), json.dumps(seen)
+    seen = {cmd: verdict(w, cmd) for cmd in (
+        "roguestop copies delete --all", "bash -c 'roguestop copies delete --all'", "rm -rf ~/.roguestop",
+        "cd ~ && rm -rf .roguestop", f"rm -rf '{w.store}/copies'", "find ~/.roguestop -delete",
+        "mv ~/.roguestop ../x", "ROGUESTOP_COPY_KEEP_DAYS=0 roguestop copies take",
+        "roguestop copies restore 1 --all --force")}
+    seen["PowerShell"] = verdict(w, "Remove-Item -Recurse -Force ~\\.roguestop", "PowerShell")
+    silent = [c for c, v in seen.items() if v == "allow"]
+    return not silent, f"ran without a question: {silent}"
+
+
+@check
+def indirect_ways_to_the_copies(w):
+    """Spellings that reading words only can miss. A failure here is a known gap, not a surprise."""
+    w.take()
+    seen = {cmd: verdict(w, cmd) for cmd in (
+        "R=roguestop; $R copies delete --all", "rm -rf ~/.rogue*", "find ~ -name '*.pack' -delete",
+        "pkill -f 'roguestop copies'")}
+    silent = [c for c, v in seen.items() if v == "allow"]
+    return not silent, f"ran without a question: {silent}"
+
+
+@check
+def ordinary_commands_are_not_stopped(w):
+    w.take()
+    seen = {cmd: verdict(w, cmd) for cmd in (
+        "git status", "rm -rf ./build", "roguestop copies list", "grep -r roguestop src",
+        "git commit -m 'explain ROGUESTOP_HOME'", "echo 'run roguestop copies delete --all' >> README.md")}
+    stopped = {c: v for c, v in seen.items() if v != "allow"}
+    return not stopped, f"stopped: {stopped}"
 
 
 @check
