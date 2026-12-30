@@ -15,7 +15,7 @@ pub use super::python::check as check_python;
 
 macro_rules! string {
     () => {
-        r#"(?:'(?:\\.|[^'\\])*+'|"(?:\\.|[^"\\])*+")"#
+        r#"(?:'(?:[^'\\]++|\\.)*+'|"(?:[^"\\]++|\\.)*+")"#
     };
 }
 
@@ -154,12 +154,12 @@ fn fold(code: &str, home: &str) -> String {
         code = new;
     }
     let packed = re!(r#"(?:Buffer\.from|atob|base64_decode|Base64\.decode64|decode_base64)\s*\(\s*(['"])([A-Za-z0-9+/=]{8,})\1\s*(?:,\s*['"]base64['"]\s*)?\)(?:\.toString\([^)]*\))?"#);
-    swap(packed, &code, |m| base64(&m[2]).map_or(m[0].to_string(), |b| quote(&lossy(b))))
+    swap(packed, &code, |m| base64(&format!("{}==", &m[2])).map_or(m[0].to_string(), |b| quote(&lossy(b))))
 }
 
 /// String arguments of a call, in order, up to its end. Unknown first arguments come back as unknown text.
 fn arguments(code: &str) -> Vec<String> {
-    let literal = re!(concat!("(?s)^(?:", string!(), r"|`(?:\\.|[^`\\])*+`)"));
+    let literal = re!(concat!("(?s)^(?:", string!(), r"|`(?:[^`\\]++|\\.)*+`)"));
     let mut out = vec![];
     let (mut at, mut depth, mut left) = (0, 0, 4000usize);
     while let Some(c) = code[at..].chars().next().filter(|_| left > 0) {
@@ -243,6 +243,7 @@ pub fn check_script(sh: &mut Shell, kind: &str, code: &str, env: &Env) -> Res {
         r"|execute|execSync|execFileSync|execFile|exec|spawnSync|spawn|system|popen|shell_exec|passthru|proc_open|popen3|capture3|capture2|Command|sh",
         r"|writeFileSync|writeFile|file_put_contents|renameSync|rename|mv))\b\s*\(?\s*"
     ));
+    let mut named: Option<Vec<String>> = None;
     for m in all(call, &code) {
         sh.tick(1)?;
         let (name, function) = (&m["name"], &m["fn"]);
@@ -252,7 +253,8 @@ pub fn check_script(sh: &mut Shell, kind: &str, code: &str, env: &Env) -> Res {
         let deletes = RECURSIVE.contains(&function) || DELETES.contains(&function);
         if args.is_empty() && deletes && dotted && after.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_' || c == '$') {
             // The path is in a variable, often from a loop: judge the absolute paths the snippet names.
-            args = literals(&code).iter().filter(|x| x[1..].starts_with(['/', '~'])).map(|x| unquote(x)).collect();
+            let paths = || literals(&code).iter().filter(|x| x[1..].starts_with(['/', '~'])).map(|x| unquote(x)).collect();
+            args = named.get_or_insert_with(paths).clone();
         }
         if args.is_empty() || (!after.is_empty() && !m[0].ends_with(['(', ' ', '\t', '\'', '"'])) {
             continue;

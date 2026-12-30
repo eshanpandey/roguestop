@@ -137,7 +137,7 @@ impl Pattern {
     pub fn is_match(&self, text: &str) -> bool {
         let re = self.compiled.get_or_init(|| {
             let flags = if self.ignore_case { "(?i)" } else { "" };
-            Regex::new(&format!("{flags}{}", self.source)).expect("built-in pattern")
+            crate::re::compile(&format!("{flags}{}", self.source))
         });
         is_match(re, text)
     }
@@ -158,7 +158,7 @@ impl Names {
         if self.source.bytes().all(|b| b.is_ascii_alphanumeric() || b"_|/-".contains(&b)) {
             return self.source.split('|').any(|n| n.eq_ignore_ascii_case(name));
         }
-        is_match(self.compiled.get_or_init(|| Regex::new(&format!("(?i)^(?:{})\\n?\\z", self.source)).expect("built-in pattern")), name)
+        is_match(self.compiled.get_or_init(|| crate::re::compile(&format!("(?i)^(?:{})\\n?\\z", self.source))), name)
     }
 }
 

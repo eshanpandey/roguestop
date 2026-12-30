@@ -48,7 +48,7 @@ fn main() {
     let work = || {
         let mut out = std::io::stdout().lock();
         for line in std::io::stdin().lock().lines() {
-            let q: Value = serde_json::from_str(&line.expect("a line")).expect("JSON");
+            let q: Value = serde_json::from_str(&roguestop::pyjson::repair_surrogates(&line.expect("a line"))).expect("JSON");
             let a = std::panic::catch_unwind(|| answer(&q)).unwrap_or_else(|_| json!({"crashed": true}));
             writeln!(out, "{a}").and_then(|()| out.flush()).expect("written");
         }

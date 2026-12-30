@@ -12,9 +12,17 @@ pub use fancy_regex::{Captures, Regex};
 macro_rules! re {
     ($pattern:expr) => {{
         static RE: std::sync::LazyLock<$crate::re::Regex> =
-            std::sync::LazyLock::new(|| $crate::re::Regex::new($pattern).expect("built-in pattern"));
+            std::sync::LazyLock::new(|| $crate::re::compile($pattern));
         &*RE
     }};
+}
+
+/// How often a pattern may step back before it gives up: well under a second, and enough for 100 KB of text.
+const PATIENCE: usize = 10_000_000;
+
+/// Compile a pattern of ours.
+pub fn compile(pattern: &str) -> Regex {
+    fancy_regex::RegexBuilder::new(pattern).backtrack_limit(PATIENCE).build().expect("built-in pattern")
 }
 
 /// `pattern.search(text).group(0)`.

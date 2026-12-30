@@ -49,9 +49,9 @@ fn code_to_shell(code: &str) -> Vec<String> {
     for m in all(re!(r"\b(?:rmtree|rm_rf|rmSync)\s+as\s+(\w+)"), &code) {
         names += &format!(r"|\b{}", &m[1]);
     }
-    let call = Regex::new(&format!(
+    let call = crate::re::compile(&format!(
         r#"(?:{names})\s*\(?\s*(?:\w+\s*=\s*)?((?:(['"])(?:[^'"\\]|\\.)*?\2)(?:\s*\+\s*(['"])(?:[^'"\\]|\\.)*?\3)*)"#
-    )).expect("built-in pattern");
+    ));
     for m in all(&call, &code) {
         let path = literals(&m[1]).concat();
         if !path.is_empty() {

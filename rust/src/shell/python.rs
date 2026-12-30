@@ -3,7 +3,7 @@
 //! The program is parsed (by ruff's parser) and followed, so `wipe = print` or a renamed import is read
 //! properly. Nothing is executed.
 
-use super::decode::{base32, base64, lossy, unhex};
+use super::decode::{base32, base64_padded, lossy, unhex};
 use super::interp::{Change, Env, Res, Shell};
 use super::marks::{UQ, US};
 use super::parser::is_word;
@@ -779,9 +779,9 @@ impl Python<'_> {
                 let decoded = given.and_then(|t| match name {
                     "base64.b32decode" => base32(t).filter(|_| t.len() % 8 == 0),
                     "base64.b16decode" => unhex(t).filter(|_| !t.contains(|c: char| c.is_ascii_lowercase())),
-                    "base64.urlsafe_b64decode" => base64(&t.replace('-', "+").replace('_', "/")),
+                    "base64.urlsafe_b64decode" => base64_padded(&t.replace('-', "+").replace('_', "/")),
                     "bytes.fromhex" | "binascii.unhexlify" => unhex(t),
-                    _ => base64(t),
+                    _ => base64_padded(t),
                 });
                 decoded.map_or(Unknown, |b| Bytes(b.into()))
             }

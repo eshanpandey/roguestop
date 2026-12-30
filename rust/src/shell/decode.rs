@@ -6,7 +6,7 @@ use super::parser::ansi_c;
 use crate::re::{captures, compile_python, is_match, Captures};
 use std::collections::HashMap;
 
-/// Like Python's `b64decode`: characters outside the alphabet are skipped, missing padding is filled in.
+/// Like Python's `b64decode`: characters outside the alphabet are skipped, and missing padding is an error.
 pub fn base64(text: &str) -> Option<Vec<u8>> {
     let (mut out, mut have, mut bits, mut pads) = (vec![], 0u32, 0u32, 0);
     for b in text.bytes() {
@@ -32,7 +32,12 @@ pub fn base64(text: &str) -> Option<Vec<u8>> {
         }
         have = (have + 1) % 4;
     }
-    (have != 1).then_some(out)
+    (have == 0).then_some(out)
+}
+
+/// The same, for text whose padding may have been left off.
+pub fn base64_padded(text: &str) -> Option<Vec<u8>> {
+    base64(&format!("{text}{}", "=".repeat(text.len().wrapping_neg() % 4)))
 }
 
 pub fn base32(text: &str) -> Option<Vec<u8>> {
@@ -84,7 +89,7 @@ pub fn decode(name: &str, args: &[String], text: &str) -> Option<String> {
             if !raw.is_ascii() {
                 return None;
             }
-            if name == "base32" { base32(&raw) } else { base64(&raw) }.map(lossy)
+            if name == "base32" { base32(&raw) } else { base64_padded(&raw) }.map(lossy)
         }
         "xxd" if args.iter().any(|a| a.starts_with('-') && a.contains('r')) => {
             unhex(&text.chars().filter(char::is_ascii_hexdigit).collect::<String>()).map(lossy)
