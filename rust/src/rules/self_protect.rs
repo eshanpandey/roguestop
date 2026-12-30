@@ -66,9 +66,7 @@ pub fn command(ctx: &Context) -> Vec<Finding> {
     if !kinds::is_shell(ctx.call) {
         return vec![];
     }
-    let approves: &Regex = re!(concat!(
-        r#"(?i)(?:roguestop|agentguard)(?:\.exe|_lite\.py)?["']?\s+(?:allow\s+(?!--list|--remove|--help)\S|trust(?!\S*\s+--help)\b|undo\s+[^-\s])"#
-    ));
+    let approves: &Regex = re!(r#"(?i)(?:roguestop|agentguard)(?:\.exe|_lite\.py)?["']?\s+(?:allow\s+(?!--list|--remove|--help)\S|trust(?!\S*\s+--help)\b|undo\s+[^-\s])"#);
     // A person may ask for a file back in chat, so this is a question, not a refusal.
     let restores: &Regex = re!(r#"(?i)(?:roguestop|agentguard)(?:\.exe|_lite\.py)?["']?\s+copies\s+restore\b(?!.*\s--(?:dry-run|help)\b)"#);
     let off: &Regex = re!(concat!(
