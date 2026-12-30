@@ -67,9 +67,10 @@ pub fn command(ctx: &Context) -> Vec<Finding> {
         return vec![];
     }
     let approves: &Regex = re!(concat!(
-        r#"(?i)(?:roguestop|agentguard)(?:\.exe|_lite\.py)?["']?\s+(?:allow\s+(?!--list|--remove|--help)\S|trust(?!\S*\s+--help)\b|undo\s+[^-\s]"#,
-        r"|copies\s+restore\b)"
+        r#"(?i)(?:roguestop|agentguard)(?:\.exe|_lite\.py)?["']?\s+(?:allow\s+(?!--list|--remove|--help)\S|trust(?!\S*\s+--help)\b|undo\s+[^-\s])"#
     ));
+    // A person may ask for a file back in chat, so this is a question, not a refusal.
+    let restores: &Regex = re!(r#"(?i)(?:roguestop|agentguard)(?:\.exe|_lite\.py)?["']?\s+copies\s+restore\b(?!.*\s--(?:dry-run|help)\b)"#);
     let off: &Regex = re!(concat!(
         r#"(?i)(?:roguestop|agentguard)(?:\.exe|_lite\.py)?["']?\s+(?:uninstall|disable)\b"#,
         r"|\b(?:pip3?|pipx|uv|brew)\s+(?:(?:tool|pip)\s+)?uninstall\b.*\b(?:roguestop|agentguard)\b",
@@ -95,6 +96,9 @@ pub fn command(ctx: &Context) -> Vec<Finding> {
         }
         if is_match(drops, segment) {
             add(Severity::Critical, "Deletes RogueStop's saved copies", segment);
+        }
+        if is_match(restores, segment) {
+            add(Severity::High, "Restores files from RogueStop's saved copies", segment);
         }
         if is_match(off, segment) {
             add(Severity::High, "Switches RogueStop off", segment);

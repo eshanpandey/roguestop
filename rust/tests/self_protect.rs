@@ -40,17 +40,17 @@ fn changing_guard_files_asks() {
 fn agents_cannot_approve_or_drop_the_copies() {
     for command in ["roguestop trust", "roguestop allow abc123", "yes | roguestop trust", "/usr/local/bin/roguestop trust",
                     "python3 -m roguestop trust", "bash -c 'roguestop trust'", "tmux new -d 'roguestop trust'", "roguestop undo 3f2a",
-                    "roguestop copies restore 3f2a --all", "roguestop copies delete --all", "roguestop.exe copies delete 3f2a"] {
+                    "roguestop copies delete --all", "roguestop.exe copies delete 3f2a"] {
         assert_eq!(run(command), Decision::Block, "{command}");
     }
-    for command in ["roguestop uninstall", "pipx uninstall roguestop", "claude plugin disable roguestop@roguestop"] {
+    for command in ["roguestop copies restore 3f2a --all", "roguestop copies restore 3f2a src/a.py --force", "roguestop uninstall", "pipx uninstall roguestop", "claude plugin disable roguestop@roguestop"] {
         assert_eq!(run(command), Decision::Ask, "{command}");
     }
 }
 
 #[test]
 fn looking_is_fine() {
-    for command in ["roguestop doctor", "roguestop log tail", "roguestop trust --help", "roguestop copies list", "roguestop allow --list",
+    for command in ["roguestop doctor", "roguestop log tail", "roguestop trust --help", "roguestop copies list", "roguestop copies restore 3f2a --all --dry-run", "roguestop allow --list",
                     "grep -rn 'roguestop trust' docs", "tail -5 ~/.roguestop/audit.jsonl", "cat .roguestop.yaml 2>/dev/null",
                     "git commit -m 'document roguestop trust'", "ls roguestop/tests"] {
         assert_eq!(run(command), Decision::Allow, "{command}");
