@@ -1,6 +1,7 @@
 //! Copies from the agent's hooks: start one when a prompt is sent, hold the agent's first change until it
 //! is done, take another when the agent stops, and say plainly when a copy is missing something.
 
+use super::gitrefs;
 use super::list::{self, List};
 use super::restore;
 use super::store::{hex, Store};
@@ -143,10 +144,14 @@ pub fn last_list(cwd: Option<&str>, session: &str) -> (Option<String>, Option<St
 
 /// Called by the copy taken when the agent stops: write down what the task changed.
 fn write_list(store: &Store, session: &str) {
-    let task = store.headers().into_iter().rev().find(|h| h.reason == "prompt" && h.session == session);
-    let Some(task) = task else { return };
+    // A message sent while the agent works takes a copy too. The task began with the first prompt
+    // since the agent last stopped, not with the latest.
+    let own: Vec<_> = store.headers().into_iter().filter(|h| h.session == session).collect();
+    let Some((_, earlier)) = own.split_last() else { return };
+    let since = earlier.iter().rposition(|h| h.reason == "stop").map_or(0, |i| i + 1);
+    let Some(task) = own[since..].iter().find(|h| h.reason == "prompt") else { return };
     let Ok(changes) = restore::changes(store, Some(&task.id), &Limits::from_env()) else { return };
-    let list = list::build(&changes, &|folder| store.root.join(folder).is_dir());
+    let list = list::build(&changes, gitrefs::lines(store, &changes), &|folder| store.root.join(folder).is_dir());
     if !list.is_empty() && list.save(store).is_ok() {
         let _ = put(&file(store, "last", session), &list.copy);
     }

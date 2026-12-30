@@ -195,7 +195,10 @@ fn act(o: &Options, root: &Path) -> Result<i32, String> {
                 Request { paths: words.iter().map(|p| relative(root, p)).collect(), force: o.request.force, remove_added: o.request.remove_added, git: o.request.git, dry_run: o.request.dry_run }
             };
             hook::wait_for_ends(&store);
-            let done = restore::restore(&store, id, &request, &limits)?;
+            let mut done = restore::restore(&store, id, &request, &limits)?;
+            if command == "undo" {
+                done.skipped.iter_mut().for_each(|(_, why)| *why = why.replace("--force", "--anyway"));
+            }
             if o.json {
                 let skipped: Vec<Value> = done.skipped.iter().map(|(path, why)| json!({"path": path, "why": why})).collect();
                 let failed: Vec<Value> = done.failed.iter().map(|(path, why)| json!({"path": path, "why": why})).collect();

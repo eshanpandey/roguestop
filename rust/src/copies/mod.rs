@@ -3,6 +3,7 @@
 //! A copy is taken when the user sends a prompt, before the agent acts, and again when it stops. Unlike
 //! `undo/`, which reads a command and copies what it expects to lose, nothing here has to be guessed.
 
+mod gitrefs;
 pub mod hook;
 pub mod list;
 pub mod restore;

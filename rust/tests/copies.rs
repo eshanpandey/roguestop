@@ -388,3 +388,55 @@ fn a_task_that_changed_nothing_says_nothing() {
     b.hook("PreToolUse", &[]);
     assert_eq!(b.hook("Stop", &[]), "");
 }
+
+#[test]
+fn a_message_sent_mid_task_does_not_drop_earlier_changes_from_the_list() {
+    let b = setup();
+    b.write("notes.txt", "n");
+    b.write(".env", "e");
+    b.hook("UserPromptSubmit", &[]);
+    b.hook("PreToolUse", &[]);
+    std::fs::remove_file(b.work.join("notes.txt")).unwrap();
+    b.hook("UserPromptSubmit", &[]);
+    b.hook("PreToolUse", &[]);
+    std::fs::remove_file(b.work.join(".env")).unwrap();
+    let shown = b.hook("Stop", &[]);
+    assert!(shown.contains("notes.txt") && shown.contains(".env"), "{shown}");
+}
+
+#[test]
+fn work_that_only_git_held_is_listed_and_comes_back() {
+    let b = setup();
+    let git = |args: &[&str]| {
+        let out = Command::new("git").args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "init.defaultBranch=main"]).args(args)
+            .current_dir(&b.work).output().unwrap();
+        assert!(out.status.success(), "{args:?} {out:?}");
+        String::from_utf8(out.stdout).unwrap()
+    };
+    git(&["init", "-q"]);
+    b.write("a", "1");
+    git(&["add", "a"]);
+    git(&["commit", "-qm", "one"]);
+    b.write("a", "2");
+    git(&["commit", "-qam", "two"]);
+    git(&["branch", "feature"]);
+    b.write("a", "set aside");
+    git(&["stash", "-q"]);
+    let head = git(&["rev-parse", "HEAD"]);
+    b.hook("UserPromptSubmit", &[]);
+    b.hook("PreToolUse", &[]);
+    git(&["branch", "-q", "-D", "feature"]);
+    git(&["stash", "drop", "-q"]);
+    git(&["reset", "-q", "--hard", "HEAD~1"]);
+    let shown = b.hook("Stop", &[]);
+    for line in ["the git branch feature", "set aside with git stash", "commits were taken off the git branch main"] {
+        assert!(shown.contains(line), "{shown}");
+    }
+    let context = b.hook("UserPromptSubmit", &[]);
+    let id = context.split(" copies undo ").nth(1).unwrap().split(' ').next().unwrap();
+    let done = b.json(&["copies", "undo", id, "all"], &[]);
+    assert_eq!(done["ok"], true, "{done}");
+    assert_eq!((git(&["rev-parse", "main"]), git(&["rev-parse", "feature"])), (head.clone(), head));
+    assert!(git(&["stash", "list"]).contains("stash@{0}"));
+    assert_eq!((b.read("a"), git(&["status", "--porcelain"])), ("2".into(), String::new()));
+}

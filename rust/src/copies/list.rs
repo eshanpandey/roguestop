@@ -35,7 +35,9 @@ pub struct List {
 /// A file name as it can be shown: one line, and not long enough to hide what is around it. Names can
 /// come from a downloaded project, so they are not to be trusted to behave.
 pub fn shown(path: &str) -> String {
-    let clean: String = path.chars().map(|c| if c.is_control() || matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}') { ' ' } else { c }).collect();
+    // Characters that break the line, hide or reorder what is next to them.
+    let odd = |c: char| c.is_control() || matches!(c, '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{2069}' | '\u{feff}');
+    let clean: String = path.chars().map(|c| if odd(c) { ' ' } else { c }).collect();
     let count = clean.chars().count();
     if count <= 60 {
         return clean;
@@ -89,7 +91,7 @@ fn lines_for(change: Change, items: &[&Item], whole: &dyn Fn(&str) -> bool) -> V
 }
 
 /// `exists` says whether a folder is there now.
-pub fn build(changes: &Changes, exists: &dyn Fn(&str) -> bool) -> List {
+pub fn build(changes: &Changes, in_git: Vec<Line>, exists: &dyn Fn(&str) -> bool) -> List {
     let before: HashSet<&str> = changes.folders.iter().map(String::as_str).collect();
     let git = |path: &str| path == ".git" || path.starts_with(".git/") || path.contains("/.git/");
     let gone = |folder: &str| before.contains(folder) && !exists(folder);
@@ -114,6 +116,7 @@ pub fn build(changes: &Changes, exists: &dyn Fn(&str) -> bool) -> List {
             paths: changes.items.iter().filter(|i| git(&i.path) && i.saved).map(|i| i.path.clone()).collect(),
         });
     }
+    lines.extend(in_git);
     if lines.len() > LINES {
         let rest: Vec<Line> = lines.split_off(LINES - 1);
         let paths: Vec<String> = rest.iter().flat_map(|l| l.paths.clone()).collect();
@@ -145,7 +148,7 @@ impl List {
 
     /// What the user reads.
     pub fn text(&self) -> String {
-        let mut out = vec!["Here is what changed in your project since your message:".to_string()];
+        let mut out = vec!["Here is what changed in your project during this task:".to_string()];
         out.extend(self.numbered());
         if !self.lost.is_empty() {
             let more = if self.lost.len() > 3 { format!(", and {} more", self.lost.len() - 3) } else { String::new() };
