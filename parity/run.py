@@ -219,7 +219,8 @@ def main() -> int:
         missing += gone
         total += len(want["steps"]) - gone
         found += [(kind, check, case, step, x, y) for kind, check, step, x, y in diffs]
-    text = report(found, len(cases), total, missing, a.show)
+    # A case can hold half a character (a lone surrogate), which neither the screen nor a file takes.
+    text = report(found, len(cases), total, missing, a.show).encode("utf-8", "backslashreplace").decode("utf-8")
     print(text, end="")
     if a.out:
         a.out.write_text(text, encoding="utf-8")
