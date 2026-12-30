@@ -34,7 +34,8 @@ anything an install replaces.
 
 `hooks.json` starts `${CLAUDE_PLUGIN_ROOT}/native/roguestop` directly, with no shell. On macOS and Linux that is
 a few lines of `sh` that pick the right build (one universal build for Macs, static builds for Linux x64 and
-arm64). On Windows the same path resolves to `roguestop.exe`, so Git Bash is no longer needed for the hooks.
+arm64). On Windows the same path resolves to `roguestop.exe`, so the hooks should not need Git
+Bash (not yet tried on a PC without it).
 
 ## Real machines
 
@@ -80,4 +81,5 @@ Intel, and Windows, runs with the real Claude Code and a scripted model:
 - `prove_plugin.py --from-python`: today's plugin, then update; the audit log survives.
 - `prove_pip_upgrade.py`: pipx 0.5.1 from PyPI, then the wheel; hooks, settings and log carry over.
 
-Until `rust/` exists, `placeholder/` stands in for it.
+Until `rust/` exists, `placeholder/` stands in for it. The same proofs also passed on 30 December with the
+first build of the real program (PR 57) on Linux, Windows and Apple silicon.
