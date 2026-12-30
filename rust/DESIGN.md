@@ -52,8 +52,9 @@ child (`roguestop __check`) does the checking.
 - One rule that panics is reported, the others still run, and the call is asked about.
 - Because the child can always be killed, 0.5.1's 10,000-character limit for Windows is gone.
 
-What the binary cannot cover is not being started at all (missing, blocked by antivirus). The plugin's
-shell line has to print an "ask" itself when the binary exits with anything but 0: that belongs to packaging.
+What the binary cannot cover is not being started at all (missing, or blocked by antivirus). The plugin
+starts it without a shell, so nothing can ask on its behalf: the call goes ahead with a "hook failed"
+notice, as today.
 
 ### Where this differs from 0.5.1 on purpose
 
