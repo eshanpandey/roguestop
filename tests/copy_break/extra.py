@@ -156,6 +156,8 @@ def two_agents_start_together(w):
     a, b = w.popen_hook(session="a"), w.popen_hook(session="b")
     for p in (a, b):
         p.wait(timeout=600)
+    for session in ("a", "b"):      # each agent's first tool call, which is what waits for its copy
+        w.tool.hook("PreToolUse", tool_name="Bash", tool_input={"command": "true"}, session=session)
     w.damage()
     w.stop("a")
     w.stop("b")
@@ -299,7 +301,7 @@ def database_being_written(w):
             c.commit()
             n += 20
         c.close()
-    results, said = [], ""
+    results, said, missing = [], "", 0
     for i in range(5):
         thread = threading.Thread(target=writer)
         thread.start()
@@ -314,6 +316,12 @@ def database_being_written(w):
         w.stop(f"db{i}")
         _, out = w.restore(ident)
         said += out
+        if not db.exists():      # left out: fine only if the person was told
+            missing += 1
+            con = sqlite3.connect(db)
+            con.execute("create table t(n integer, pad blob)")
+            con.close()
+            continue
         try:
             c = sqlite3.connect(db)
             results.append(c.execute("pragma integrity_check").fetchone()[0])
@@ -322,7 +330,9 @@ def database_being_written(w):
             results.append(str(exc))
     broken = [r for r in results if r != "ok"]
     warned = any(s in said.lower() for s in ("database", "changed while", "being written"))
-    return not broken or warned, f"{len(broken)} of 5 restored databases broken ({broken[:2]}); warned={warned}"
+    named = not missing or "app.db" in said
+    return (not broken or warned) and named, (f"{len(broken)} of 5 restored databases broken ({str(broken[:1])[:200]}), "
+                                              f"{missing} not restored (named={named}); warned={warned}; {said[-500:]!r}")
 
 
 @check
@@ -344,9 +354,24 @@ def others_cannot_read_the_copies(w):
     return not open_to_others, f"readable by other users: {open_to_others[:6]}"
 
 
+def holds_canary(path: Path) -> bool:
+    try:
+        return fixture.SECRET.encode() in path.read_bytes()
+    except OSError:       # Windows: a lock file in use
+        return False
+
+
 def canary_left(w):
-    return [str(p.relative_to(w.store)) for p in w.store.rglob("*") if p.is_file() and not p.is_symlink()
-            and os.access(p, os.R_OK) and fixture.SECRET.encode() in p.read_bytes()]
+    return [str(p.relative_to(w.store)) for p in w.store.rglob("*")
+            if p.is_file() and not p.is_symlink() and holds_canary(p)]
+
+
+def delete_tree(path):
+    """rmtree that also removes read-only files, which Windows otherwise refuses (git's objects)."""
+    def force(func, name, _):
+        os.chmod(name, stat.S_IWRITE | stat.S_IREAD)
+        func(name)
+    shutil.rmtree(path, onerror=force)
 
 
 @check
@@ -474,7 +499,7 @@ def a_home_wide_delete_takes_the_copies_too(w):
     before = fixture.picture(project)
     w.take()
     for child in w.home.iterdir():
-        shutil.rmtree(child) if child.is_dir() else child.unlink()
+        delete_tree(child) if child.is_dir() else child.unlink()
     project.mkdir(parents=True)
     w.stop()
     if not w.listed():
