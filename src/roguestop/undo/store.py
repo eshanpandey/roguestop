@@ -91,8 +91,8 @@ class _Full(Exception):
 
 
 class _Snapshot:
-    def __init__(self, data: Any, deadline: float) -> None:
-        self.data, self.deadline = data, deadline
+    def __init__(self, data: Any, deadline: float, seconds: float) -> None:
+        self.data, self.deadline, self.seconds = data, deadline, seconds
         self.entries: list[dict[str, Any]] = []
         self.seen: set[str] = set()
         self.bytes = 0
@@ -107,7 +107,7 @@ class _Snapshot:
         if len(self.entries) >= MAX_FILES:
             raise _Full(f"over the limit of {MAX_FILES} files")
         if time.monotonic() > self.deadline:
-            raise _Full(f"over the time limit of {MAX_SECONDS:g} s")
+            raise _Full(f"over the time limit of {self.seconds:g} s")
 
     def add(self, root: str, follow: bool) -> None:
         """Copy `root` and, for a folder, everything in it."""
@@ -184,7 +184,7 @@ class _Snapshot:
                     self.missed["files that grew while being read"] += 1
                     return self._drop(start)
                 if time.monotonic() > self.deadline:
-                    raise _Full(f"over the time limit of {MAX_SECONDS:g} s")
+                    raise _Full(f"over the time limit of {self.seconds:g} s")
                 digest.update(chunk)
                 self.data.write(chunk)
         except BaseException:
@@ -267,8 +267,9 @@ def git_files(job: GitJob, deadline: float) -> list[str]:
 
 
 # -- taking a snapshot -------------------------------------------------------------
-def take(plan: Plan, call: ToolCall) -> dict[str, Any] | None:
-    deadline = time.monotonic() + MAX_SECONDS
+def take(plan: Plan, call: ToolCall, seconds: float | None = None) -> dict[str, Any] | None:
+    seconds = MAX_SECONDS if seconds is None else seconds
+    deadline = time.monotonic() + seconds
     ensure_home(folder())
     identity = secrets.token_hex(4)
     tmp = folder() / f".tmp-{identity}"
@@ -277,7 +278,7 @@ def take(plan: Plan, call: ToolCall) -> dict[str, Any] | None:
     try:
         fd = os.open(tmp / "files.bin", os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)
         with os.fdopen(fd, "wb") as data:
-            snap = _Snapshot(data, deadline)
+            snap = _Snapshot(data, deadline, seconds)
             roots = list(plan.paths.items())
             for job in plan.git:
                 try:

@@ -4,7 +4,14 @@
 
 ### Fixed
 
-* Undo could skip your own files and still say a copy was saved. This happened when a folder also held a Python environment (made with `python -m venv .`) or a `CACHEDIR.TAG` file. Your files are now copied. Installed packages and caches are still left out, and the question now tells you so.
+Undo could say a copy was saved and still miss your file. That is fixed for these cases:
+
+* A folder that also held a Python environment (made with `python -m venv .`) or a `CACHEDIR.TAG` file. Installed packages and caches are still left out, and the question now tells you so.
+* A command that moved a file and then deleted or replaced it.
+* A command that changed folders and went back (`popd`, `cd -`).
+* Git commands that write over files git does not track, such as `git checkout -f`.
+
+`roguestop undo` itself is safer too. A full disk no longer leaves half a file behind, replacing many files is no longer cut off after one second, files with very long names can be restored, and it no longer says every file is unchanged when one could not be restored.
 
 ### Changed
 

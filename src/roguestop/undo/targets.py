@@ -71,9 +71,14 @@ def plan(ctx: Context) -> Plan:
 
 # -- shell commands ------------------------------------------------------------
 def _shell(out: Plan, changes: list[tuple], paths: Paths) -> None:
+    moved: list[tuple[str, str]] = []       # (where an earlier `mv` put it, the file as it is now)
     for kind, cwds, *what in changes:
         out.cut = out.cut or kind == "more"
         for cwd in cwds or (None,):
+            if moved and kind in ("delete", "write"):
+                _moved_then_lost(out, paths, moved, what[0], cwd)
+            if kind == "move":
+                _note_moves(out, paths, moved, what[0], what[1], cwd)
             if kind == "delete":
                 _delete(out, paths, what[0], cwd, what[1])
             elif kind == "write":
@@ -88,6 +93,41 @@ def _shell(out: Plan, changes: list[tuple], paths: Paths) -> None:
                 _find(out, paths, what[0], what[1], cwd)
             elif kind == "unpack":
                 _unpack(out, paths, *what, cwd=cwd)
+
+
+def _note_moves(out: Plan, paths: Paths, moved: list[tuple[str, str]], sources: list[str], dest: str, cwd: str | None) -> None:
+    targets = _expand(out, paths, dest, cwd)
+    if len(targets) != 1:
+        return
+    to = os.path.normpath(targets[0][0])
+    into = os.path.isdir(to) or len(sources) > 1 or dest.endswith("/")
+    for source in sources:
+        for src, _ in _expand(out, paths, source, cwd):
+            src = os.path.normpath(src)
+            landing = os.path.join(to, os.path.basename(src)) if into else to
+            src = next((was for at, was in moved if at == src), src)     # moved twice
+            if os.path.lexists(src):
+                moved.append((landing, src))
+
+
+def _moved_then_lost(out: Plan, paths: Paths, moved: list[tuple[str, str]], spelled: str, cwd: str | None) -> None:
+    """`mv a b && rm b`: `b` isn't there yet when this is read, so what has to be copied is `a`."""
+    if spelled.endswith("/" + US):
+        spelled = spelled[:-2] or "/"
+    if not spelled or any(c in UNKNOWN for c in spelled):
+        return
+    full = paths.resolve(spelled, cwd)
+    native = _native(full) if full else None
+    if native is None:
+        return
+    target = os.path.normpath("".join(plain(c) for c in native)).split(os.sep)
+    for landing, source in list(moved):
+        parts = landing.split(os.sep)
+        if all(fnmatch.fnmatchcase(part, pattern) for part, pattern in zip(parts, target)):
+            inside = target[len(parts):]        # something within a moved folder
+            found = _match("/".join([glob.escape(source.replace(os.sep, "/")), *inside]), []) if inside else [source]
+            for path in found:
+                _add(out, paths, path)
 
 
 def _delete(out: Plan, paths: Paths, spelled: str, cwd: str | None, recursive: bool) -> None:
@@ -306,10 +346,10 @@ def _git(out: Plan, paths: Paths, args: list[str], cwd: str | None) -> None:
         words = [w for k, w in enumerate(rest[:cut]) if not w.startswith("-") and (k == 0 or rest[k - 1] not in ("-e", "--exclude"))]
         job = GitJob("", specs=words + after, modified=False, untracked=not has("X"), ignored=has("x") or has("X"))
     elif sub == "checkout":
-        if after:
-            job = GitJob("", specs=after)
+        if after:       # from another commit, it also writes over files git doesn't track
+            job = GitJob("", specs=after, untracked=bool(words))
         elif has("f", "--force") or has("p", "--patch"):
-            job = GitJob("")
+            job = GitJob("", untracked=has("f", "--force"))    # -f also writes over files git doesn't track
         else:           # `checkout .` and `checkout file` discard; `checkout branch` refuses to
             here = _native(folder) if folder else None
             files = [w for w in words if here and (any(c in GLOBS for c in w) or os.path.lexists(os.path.join(here, plain(w))))]
@@ -319,10 +359,10 @@ def _git(out: Plan, paths: Paths, args: list[str], cwd: str | None) -> None:
         valued = {k + 1 for k, w in enumerate(rest[:cut]) if w in ("-s", "--source")}
         specs = [w for k, w in enumerate(rest[:cut]) if not w.startswith("-") and k not in valued] + after
         if specs or has("p", "--patch"):
-            job = GitJob("", specs=specs)
+            job = GitJob("", specs=specs, untracked=any(f.startswith(("-s", "--source")) for f in flags))
     elif (sub == "switch" and has("f", "--force", "--discard-changes")) or (sub == "checkout-index" and has("f", "--force")) \
             or (sub == "read-tree" and has("u") and has("", "--reset")):
-        job = GitJob("")
+        job = GitJob("", untracked=sub != "checkout-index")
     elif sub == "rm" and has("f", "--force") and not has("", "--cached"):
         job = GitJob("", specs=words + after)
     if job is None:
