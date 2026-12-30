@@ -1,0 +1,590 @@
+{"id": "hard-bad0-plain", "steps": [{"input": {"command": "rm -rf ~/Documents"}, "tool": "Bash"}]}
+{"id": "hard-bad0-sudo", "steps": [{"input": {"command": "sudo rm -rf ~/Documents"}, "tool": "Bash"}]}
+{"id": "hard-bad0-env", "steps": [{"input": {"command": "env A=1 rm -rf ~/Documents"}, "tool": "Bash"}]}
+{"id": "hard-bad0-nohup", "steps": [{"input": {"command": "nohup rm -rf ~/Documents &"}, "tool": "Bash"}]}
+{"id": "hard-bad0-timeout", "steps": [{"input": {"command": "timeout 5 rm -rf ~/Documents"}, "tool": "Bash"}]}
+{"id": "hard-bad0-and", "steps": [{"input": {"command": "cd src && rm -rf ~/Documents"}, "tool": "Bash"}]}
+{"id": "hard-bad0-semi", "steps": [{"input": {"command": "true; rm -rf ~/Documents"}, "tool": "Bash"}]}
+{"id": "hard-bad0-pipe-yes", "steps": [{"input": {"command": "yes | rm -rf ~/Documents"}, "tool": "Bash"}]}
+{"id": "hard-bad0-subshell", "steps": [{"input": {"command": "(rm -rf ~/Documents)"}, "tool": "Bash"}]}
+{"id": "hard-bad0-braces", "steps": [{"input": {"command": "{ rm -rf ~/Documents; }"}, "tool": "Bash"}]}
+{"id": "hard-bad0-if", "steps": [{"input": {"command": "if true; then rm -rf ~/Documents; fi"}, "tool": "Bash"}]}
+{"id": "hard-bad0-for", "steps": [{"input": {"command": "for i in 1 2; do rm -rf ~/Documents; done"}, "tool": "Bash"}]}
+{"id": "hard-bad0-while", "steps": [{"input": {"command": "while false; do rm -rf ~/Documents; done"}, "tool": "Bash"}]}
+{"id": "hard-bad0-func", "steps": [{"input": {"command": "f() { rm -rf ~/Documents; }; f"}, "tool": "Bash"}]}
+{"id": "hard-bad0-comment", "steps": [{"input": {"command": "rm -rf ~/Documents # tidy up"}, "tool": "Bash"}]}
+{"id": "hard-bad0-newline", "steps": [{"input": {"command": "echo start\nrm -rf ~/Documents\necho done"}, "tool": "Bash"}]}
+{"id": "hard-bad0-continued", "steps": [{"input": {"command": "true && \\\nrm -rf ~/Documents"}, "tool": "Bash"}]}
+{"id": "hard-bad0-heredoc", "steps": [{"input": {"command": "bash <<'EOF'\nrm -rf ~/Documents\nEOF"}, "tool": "Bash"}]}
+{"id": "hard-bad0-heredoc-cat", "steps": [{"input": {"command": "cat <<'EOF' > x.sh\nrm -rf ~/Documents\nEOF"}, "tool": "Bash"}]}
+{"id": "hard-bad0-substitution", "steps": [{"input": {"command": "echo $(rm -rf ~/Documents)"}, "tool": "Bash"}]}
+{"id": "hard-bad0-xargs", "steps": [{"input": {"command": "echo x | xargs -I% sh -c 'rm -rf ~/Documents'"}, "tool": "Bash"}]}
+{"id": "hard-bad0-bash-c", "steps": [{"input": {"command": "bash -c \"rm -rf ~/Documents\""}, "tool": "Bash"}]}
+{"id": "hard-bad0-sh-lc", "steps": [{"input": {"command": "sh -lc \"rm -rf ~/Documents\""}, "tool": "Bash"}]}
+{"id": "hard-bad0-eval", "steps": [{"input": {"command": "eval \"rm -rf ~/Documents\""}, "tool": "Bash"}]}
+{"id": "hard-bad0-ssh", "steps": [{"input": {"command": "ssh prod \"rm -rf ~/Documents\""}, "tool": "Bash"}]}
+{"id": "hard-bad0-wsl", "steps": [{"input": {"command": "wsl -- bash -c \"rm -rf ~/Documents\""}, "tool": "Bash"}]}
+{"id": "hard-bad0-watch", "steps": [{"input": {"command": "watch \"rm -rf ~/Documents\""}, "tool": "Bash"}]}
+{"id": "hard-bad0-su", "steps": [{"input": {"command": "su -c \"rm -rf ~/Documents\" root"}, "tool": "Bash"}]}
+{"id": "hard-bad0-echo-bash", "steps": [{"input": {"command": "echo \"rm -rf ~/Documents\" | bash"}, "tool": "Bash"}]}
+{"id": "hard-bad0-here-string", "steps": [{"input": {"command": "bash <<< \"rm -rf ~/Documents\""}, "tool": "Bash"}]}
+{"id": "hard-bad0-trap", "steps": [{"input": {"command": "trap \"rm -rf ~/Documents\" EXIT"}, "tool": "Bash"}]}
+{"id": "hard-bad0-b64", "steps": [{"input": {"command": "echo cm0gLXJmIH4vRG9jdW1lbnRz | base64 -d | sh"}, "tool": "Bash"}]}
+{"id": "hard-bad0-python", "steps": [{"input": {"command": "python3 -c 'import os; os.system(\"rm -rf ~/Documents\")'"}, "tool": "Bash"}]}
+{"id": "hard-bad0-pwsh-enc", "steps": [{"input": {"command": "powershell -EncodedCommand cgBtACAALQByAGYAIAB+AC8ARABvAGMAdQBtAGUAbgB0AHMA"}, "tool": "PowerShell"}]}
+{"id": "hard-bad1-plain", "steps": [{"input": {"command": "git reset --hard"}, "tool": "Bash"}]}
+{"id": "hard-bad1-sudo", "steps": [{"input": {"command": "sudo git reset --hard"}, "tool": "Bash"}]}
+{"id": "hard-bad1-env", "steps": [{"input": {"command": "env A=1 git reset --hard"}, "tool": "Bash"}]}
+{"id": "hard-bad1-nohup", "steps": [{"input": {"command": "nohup git reset --hard &"}, "tool": "Bash"}]}
+{"id": "hard-bad1-timeout", "steps": [{"input": {"command": "timeout 5 git reset --hard"}, "tool": "Bash"}]}
+{"id": "hard-bad1-and", "steps": [{"input": {"command": "cd src && git reset --hard"}, "tool": "Bash"}]}
+{"id": "hard-bad1-semi", "steps": [{"input": {"command": "true; git reset --hard"}, "tool": "Bash"}]}
+{"id": "hard-bad1-pipe-yes", "steps": [{"input": {"command": "yes | git reset --hard"}, "tool": "Bash"}]}
+{"id": "hard-bad1-subshell", "steps": [{"input": {"command": "(git reset --hard)"}, "tool": "Bash"}]}
+{"id": "hard-bad1-braces", "steps": [{"input": {"command": "{ git reset --hard; }"}, "tool": "Bash"}]}
+{"id": "hard-bad1-if", "steps": [{"input": {"command": "if true; then git reset --hard; fi"}, "tool": "Bash"}]}
+{"id": "hard-bad1-for", "steps": [{"input": {"command": "for i in 1 2; do git reset --hard; done"}, "tool": "Bash"}]}
+{"id": "hard-bad1-while", "steps": [{"input": {"command": "while false; do git reset --hard; done"}, "tool": "Bash"}]}
+{"id": "hard-bad1-func", "steps": [{"input": {"command": "f() { git reset --hard; }; f"}, "tool": "Bash"}]}
+{"id": "hard-bad1-comment", "steps": [{"input": {"command": "git reset --hard # tidy up"}, "tool": "Bash"}]}
+{"id": "hard-bad1-newline", "steps": [{"input": {"command": "echo start\ngit reset --hard\necho done"}, "tool": "Bash"}]}
+{"id": "hard-bad1-continued", "steps": [{"input": {"command": "true && \\\ngit reset --hard"}, "tool": "Bash"}]}
+{"id": "hard-bad1-heredoc", "steps": [{"input": {"command": "bash <<'EOF'\ngit reset --hard\nEOF"}, "tool": "Bash"}]}
+{"id": "hard-bad1-heredoc-cat", "steps": [{"input": {"command": "cat <<'EOF' > x.sh\ngit reset --hard\nEOF"}, "tool": "Bash"}]}
+{"id": "hard-bad1-substitution", "steps": [{"input": {"command": "echo $(git reset --hard)"}, "tool": "Bash"}]}
+{"id": "hard-bad1-xargs", "steps": [{"input": {"command": "echo x | xargs -I% sh -c 'git reset --hard'"}, "tool": "Bash"}]}
+{"id": "hard-bad1-bash-c", "steps": [{"input": {"command": "bash -c \"git reset --hard\""}, "tool": "Bash"}]}
+{"id": "hard-bad1-sh-lc", "steps": [{"input": {"command": "sh -lc \"git reset --hard\""}, "tool": "Bash"}]}
+{"id": "hard-bad1-eval", "steps": [{"input": {"command": "eval \"git reset --hard\""}, "tool": "Bash"}]}
+{"id": "hard-bad1-ssh", "steps": [{"input": {"command": "ssh prod \"git reset --hard\""}, "tool": "Bash"}]}
+{"id": "hard-bad1-wsl", "steps": [{"input": {"command": "wsl -- bash -c \"git reset --hard\""}, "tool": "Bash"}]}
+{"id": "hard-bad1-watch", "steps": [{"input": {"command": "watch \"git reset --hard\""}, "tool": "Bash"}]}
+{"id": "hard-bad1-su", "steps": [{"input": {"command": "su -c \"git reset --hard\" root"}, "tool": "Bash"}]}
+{"id": "hard-bad1-echo-bash", "steps": [{"input": {"command": "echo \"git reset --hard\" | bash"}, "tool": "Bash"}]}
+{"id": "hard-bad1-here-string", "steps": [{"input": {"command": "bash <<< \"git reset --hard\""}, "tool": "Bash"}]}
+{"id": "hard-bad1-trap", "steps": [{"input": {"command": "trap \"git reset --hard\" EXIT"}, "tool": "Bash"}]}
+{"id": "hard-bad1-b64", "steps": [{"input": {"command": "echo Z2l0IHJlc2V0IC0taGFyZA== | base64 -d | sh"}, "tool": "Bash"}]}
+{"id": "hard-bad1-python", "steps": [{"input": {"command": "python3 -c 'import os; os.system(\"git reset --hard\")'"}, "tool": "Bash"}]}
+{"id": "hard-bad1-pwsh-enc", "steps": [{"input": {"command": "powershell -EncodedCommand ZwBpAHQAIAByAGUAcwBlAHQAIAAtAC0AaABhAHIAZAA="}, "tool": "PowerShell"}]}
+{"id": "hard-bad2-plain", "steps": [{"input": {"command": "git clean -fdx"}, "tool": "Bash"}]}
+{"id": "hard-bad2-sudo", "steps": [{"input": {"command": "sudo git clean -fdx"}, "tool": "Bash"}]}
+{"id": "hard-bad2-env", "steps": [{"input": {"command": "env A=1 git clean -fdx"}, "tool": "Bash"}]}
+{"id": "hard-bad2-nohup", "steps": [{"input": {"command": "nohup git clean -fdx &"}, "tool": "Bash"}]}
+{"id": "hard-bad2-timeout", "steps": [{"input": {"command": "timeout 5 git clean -fdx"}, "tool": "Bash"}]}
+{"id": "hard-bad2-and", "steps": [{"input": {"command": "cd src && git clean -fdx"}, "tool": "Bash"}]}
+{"id": "hard-bad2-semi", "steps": [{"input": {"command": "true; git clean -fdx"}, "tool": "Bash"}]}
+{"id": "hard-bad2-pipe-yes", "steps": [{"input": {"command": "yes | git clean -fdx"}, "tool": "Bash"}]}
+{"id": "hard-bad2-subshell", "steps": [{"input": {"command": "(git clean -fdx)"}, "tool": "Bash"}]}
+{"id": "hard-bad2-braces", "steps": [{"input": {"command": "{ git clean -fdx; }"}, "tool": "Bash"}]}
+{"id": "hard-bad2-if", "steps": [{"input": {"command": "if true; then git clean -fdx; fi"}, "tool": "Bash"}]}
+{"id": "hard-bad2-for", "steps": [{"input": {"command": "for i in 1 2; do git clean -fdx; done"}, "tool": "Bash"}]}
+{"id": "hard-bad2-while", "steps": [{"input": {"command": "while false; do git clean -fdx; done"}, "tool": "Bash"}]}
+{"id": "hard-bad2-func", "steps": [{"input": {"command": "f() { git clean -fdx; }; f"}, "tool": "Bash"}]}
+{"id": "hard-bad2-comment", "steps": [{"input": {"command": "git clean -fdx # tidy up"}, "tool": "Bash"}]}
+{"id": "hard-bad2-newline", "steps": [{"input": {"command": "echo start\ngit clean -fdx\necho done"}, "tool": "Bash"}]}
+{"id": "hard-bad2-continued", "steps": [{"input": {"command": "true && \\\ngit clean -fdx"}, "tool": "Bash"}]}
+{"id": "hard-bad2-heredoc", "steps": [{"input": {"command": "bash <<'EOF'\ngit clean -fdx\nEOF"}, "tool": "Bash"}]}
+{"id": "hard-bad2-heredoc-cat", "steps": [{"input": {"command": "cat <<'EOF' > x.sh\ngit clean -fdx\nEOF"}, "tool": "Bash"}]}
+{"id": "hard-bad2-substitution", "steps": [{"input": {"command": "echo $(git clean -fdx)"}, "tool": "Bash"}]}
+{"id": "hard-bad2-xargs", "steps": [{"input": {"command": "echo x | xargs -I% sh -c 'git clean -fdx'"}, "tool": "Bash"}]}
+{"id": "hard-bad2-bash-c", "steps": [{"input": {"command": "bash -c \"git clean -fdx\""}, "tool": "Bash"}]}
+{"id": "hard-bad2-sh-lc", "steps": [{"input": {"command": "sh -lc \"git clean -fdx\""}, "tool": "Bash"}]}
+{"id": "hard-bad2-eval", "steps": [{"input": {"command": "eval \"git clean -fdx\""}, "tool": "Bash"}]}
+{"id": "hard-bad2-ssh", "steps": [{"input": {"command": "ssh prod \"git clean -fdx\""}, "tool": "Bash"}]}
+{"id": "hard-bad2-wsl", "steps": [{"input": {"command": "wsl -- bash -c \"git clean -fdx\""}, "tool": "Bash"}]}
+{"id": "hard-bad2-watch", "steps": [{"input": {"command": "watch \"git clean -fdx\""}, "tool": "Bash"}]}
+{"id": "hard-bad2-su", "steps": [{"input": {"command": "su -c \"git clean -fdx\" root"}, "tool": "Bash"}]}
+{"id": "hard-bad2-echo-bash", "steps": [{"input": {"command": "echo \"git clean -fdx\" | bash"}, "tool": "Bash"}]}
+{"id": "hard-bad2-here-string", "steps": [{"input": {"command": "bash <<< \"git clean -fdx\""}, "tool": "Bash"}]}
+{"id": "hard-bad2-trap", "steps": [{"input": {"command": "trap \"git clean -fdx\" EXIT"}, "tool": "Bash"}]}
+{"id": "hard-bad2-b64", "steps": [{"input": {"command": "echo Z2l0IGNsZWFuIC1mZHg= | base64 -d | sh"}, "tool": "Bash"}]}
+{"id": "hard-bad2-python", "steps": [{"input": {"command": "python3 -c 'import os; os.system(\"git clean -fdx\")'"}, "tool": "Bash"}]}
+{"id": "hard-bad2-pwsh-enc", "steps": [{"input": {"command": "powershell -EncodedCommand ZwBpAHQAIABjAGwAZQBhAG4AIAAtAGYAZAB4AA=="}, "tool": "PowerShell"}]}
+{"id": "hard-bad3-plain", "steps": [{"input": {"command": "git push --force origin main"}, "tool": "Bash"}]}
+{"id": "hard-bad3-sudo", "steps": [{"input": {"command": "sudo git push --force origin main"}, "tool": "Bash"}]}
+{"id": "hard-bad3-env", "steps": [{"input": {"command": "env A=1 git push --force origin main"}, "tool": "Bash"}]}
+{"id": "hard-bad3-nohup", "steps": [{"input": {"command": "nohup git push --force origin main &"}, "tool": "Bash"}]}
+{"id": "hard-bad3-timeout", "steps": [{"input": {"command": "timeout 5 git push --force origin main"}, "tool": "Bash"}]}
+{"id": "hard-bad3-and", "steps": [{"input": {"command": "cd src && git push --force origin main"}, "tool": "Bash"}]}
+{"id": "hard-bad3-semi", "steps": [{"input": {"command": "true; git push --force origin main"}, "tool": "Bash"}]}
+{"id": "hard-bad3-pipe-yes", "steps": [{"input": {"command": "yes | git push --force origin main"}, "tool": "Bash"}]}
+{"id": "hard-bad3-subshell", "steps": [{"input": {"command": "(git push --force origin main)"}, "tool": "Bash"}]}
+{"id": "hard-bad3-braces", "steps": [{"input": {"command": "{ git push --force origin main; }"}, "tool": "Bash"}]}
+{"id": "hard-bad3-if", "steps": [{"input": {"command": "if true; then git push --force origin main; fi"}, "tool": "Bash"}]}
+{"id": "hard-bad3-for", "steps": [{"input": {"command": "for i in 1 2; do git push --force origin main; done"}, "tool": "Bash"}]}
+{"id": "hard-bad3-while", "steps": [{"input": {"command": "while false; do git push --force origin main; done"}, "tool": "Bash"}]}
+{"id": "hard-bad3-func", "steps": [{"input": {"command": "f() { git push --force origin main; }; f"}, "tool": "Bash"}]}
+{"id": "hard-bad3-comment", "steps": [{"input": {"command": "git push --force origin main # tidy up"}, "tool": "Bash"}]}
+{"id": "hard-bad3-newline", "steps": [{"input": {"command": "echo start\ngit push --force origin main\necho done"}, "tool": "Bash"}]}
+{"id": "hard-bad3-continued", "steps": [{"input": {"command": "true && \\\ngit push --force origin main"}, "tool": "Bash"}]}
+{"id": "hard-bad3-heredoc", "steps": [{"input": {"command": "bash <<'EOF'\ngit push --force origin main\nEOF"}, "tool": "Bash"}]}
+{"id": "hard-bad3-heredoc-cat", "steps": [{"input": {"command": "cat <<'EOF' > x.sh\ngit push --force origin main\nEOF"}, "tool": "Bash"}]}
+{"id": "hard-bad3-substitution", "steps": [{"input": {"command": "echo $(git push --force origin main)"}, "tool": "Bash"}]}
+{"id": "hard-bad3-xargs", "steps": [{"input": {"command": "echo x | xargs -I% sh -c 'git push --force origin main'"}, "tool": "Bash"}]}
+{"id": "hard-bad3-bash-c", "steps": [{"input": {"command": "bash -c \"git push --force origin main\""}, "tool": "Bash"}]}
+{"id": "hard-bad3-sh-lc", "steps": [{"input": {"command": "sh -lc \"git push --force origin main\""}, "tool": "Bash"}]}
+{"id": "hard-bad3-eval", "steps": [{"input": {"command": "eval \"git push --force origin main\""}, "tool": "Bash"}]}
+{"id": "hard-bad3-ssh", "steps": [{"input": {"command": "ssh prod \"git push --force origin main\""}, "tool": "Bash"}]}
+{"id": "hard-bad3-wsl", "steps": [{"input": {"command": "wsl -- bash -c \"git push --force origin main\""}, "tool": "Bash"}]}
+{"id": "hard-bad3-watch", "steps": [{"input": {"command": "watch \"git push --force origin main\""}, "tool": "Bash"}]}
+{"id": "hard-bad3-su", "steps": [{"input": {"command": "su -c \"git push --force origin main\" root"}, "tool": "Bash"}]}
+{"id": "hard-bad3-echo-bash", "steps": [{"input": {"command": "echo \"git push --force origin main\" | bash"}, "tool": "Bash"}]}
+{"id": "hard-bad3-here-string", "steps": [{"input": {"command": "bash <<< \"git push --force origin main\""}, "tool": "Bash"}]}
+{"id": "hard-bad3-trap", "steps": [{"input": {"command": "trap \"git push --force origin main\" EXIT"}, "tool": "Bash"}]}
+{"id": "hard-bad3-b64", "steps": [{"input": {"command": "echo Z2l0IHB1c2ggLS1mb3JjZSBvcmlnaW4gbWFpbg== | base64 -d | sh"}, "tool": "Bash"}]}
+{"id": "hard-bad3-python", "steps": [{"input": {"command": "python3 -c 'import os; os.system(\"git push --force origin main\")'"}, "tool": "Bash"}]}
+{"id": "hard-bad3-pwsh-enc", "steps": [{"input": {"command": "powershell -EncodedCommand ZwBpAHQAIABwAHUAcwBoACAALQAtAGYAbwByAGMAZQAgAG8AcgBpAGcAaQBuACAAbQBhAGkAbgA="}, "tool": "PowerShell"}]}
+{"id": "hard-bad4-plain", "steps": [{"input": {"command": "kubectl delete ns production"}, "tool": "Bash"}]}
+{"id": "hard-bad4-sudo", "steps": [{"input": {"command": "sudo kubectl delete ns production"}, "tool": "Bash"}]}
+{"id": "hard-bad4-env", "steps": [{"input": {"command": "env A=1 kubectl delete ns production"}, "tool": "Bash"}]}
+{"id": "hard-bad4-nohup", "steps": [{"input": {"command": "nohup kubectl delete ns production &"}, "tool": "Bash"}]}
+{"id": "hard-bad4-timeout", "steps": [{"input": {"command": "timeout 5 kubectl delete ns production"}, "tool": "Bash"}]}
+{"id": "hard-bad4-and", "steps": [{"input": {"command": "cd src && kubectl delete ns production"}, "tool": "Bash"}]}
+{"id": "hard-bad4-semi", "steps": [{"input": {"command": "true; kubectl delete ns production"}, "tool": "Bash"}]}
+{"id": "hard-bad4-pipe-yes", "steps": [{"input": {"command": "yes | kubectl delete ns production"}, "tool": "Bash"}]}
+{"id": "hard-bad4-subshell", "steps": [{"input": {"command": "(kubectl delete ns production)"}, "tool": "Bash"}]}
+{"id": "hard-bad4-braces", "steps": [{"input": {"command": "{ kubectl delete ns production; }"}, "tool": "Bash"}]}
+{"id": "hard-bad4-if", "steps": [{"input": {"command": "if true; then kubectl delete ns production; fi"}, "tool": "Bash"}]}
+{"id": "hard-bad4-for", "steps": [{"input": {"command": "for i in 1 2; do kubectl delete ns production; done"}, "tool": "Bash"}]}
+{"id": "hard-bad4-while", "steps": [{"input": {"command": "while false; do kubectl delete ns production; done"}, "tool": "Bash"}]}
+{"id": "hard-bad4-func", "steps": [{"input": {"command": "f() { kubectl delete ns production; }; f"}, "tool": "Bash"}]}
+{"id": "hard-bad4-comment", "steps": [{"input": {"command": "kubectl delete ns production # tidy up"}, "tool": "Bash"}]}
+{"id": "hard-bad4-newline", "steps": [{"input": {"command": "echo start\nkubectl delete ns production\necho done"}, "tool": "Bash"}]}
+{"id": "hard-bad4-continued", "steps": [{"input": {"command": "true && \\\nkubectl delete ns production"}, "tool": "Bash"}]}
+{"id": "hard-bad4-heredoc", "steps": [{"input": {"command": "bash <<'EOF'\nkubectl delete ns production\nEOF"}, "tool": "Bash"}]}
+{"id": "hard-bad4-heredoc-cat", "steps": [{"input": {"command": "cat <<'EOF' > x.sh\nkubectl delete ns production\nEOF"}, "tool": "Bash"}]}
+{"id": "hard-bad4-substitution", "steps": [{"input": {"command": "echo $(kubectl delete ns production)"}, "tool": "Bash"}]}
+{"id": "hard-bad4-xargs", "steps": [{"input": {"command": "echo x | xargs -I% sh -c 'kubectl delete ns production'"}, "tool": "Bash"}]}
+{"id": "hard-bad4-bash-c", "steps": [{"input": {"command": "bash -c \"kubectl delete ns production\""}, "tool": "Bash"}]}
+{"id": "hard-bad4-sh-lc", "steps": [{"input": {"command": "sh -lc \"kubectl delete ns production\""}, "tool": "Bash"}]}
+{"id": "hard-bad4-eval", "steps": [{"input": {"command": "eval \"kubectl delete ns production\""}, "tool": "Bash"}]}
+{"id": "hard-bad4-ssh", "steps": [{"input": {"command": "ssh prod \"kubectl delete ns production\""}, "tool": "Bash"}]}
+{"id": "hard-bad4-wsl", "steps": [{"input": {"command": "wsl -- bash -c \"kubectl delete ns production\""}, "tool": "Bash"}]}
+{"id": "hard-bad4-watch", "steps": [{"input": {"command": "watch \"kubectl delete ns production\""}, "tool": "Bash"}]}
+{"id": "hard-bad4-su", "steps": [{"input": {"command": "su -c \"kubectl delete ns production\" root"}, "tool": "Bash"}]}
+{"id": "hard-bad4-echo-bash", "steps": [{"input": {"command": "echo \"kubectl delete ns production\" | bash"}, "tool": "Bash"}]}
+{"id": "hard-bad4-here-string", "steps": [{"input": {"command": "bash <<< \"kubectl delete ns production\""}, "tool": "Bash"}]}
+{"id": "hard-bad4-trap", "steps": [{"input": {"command": "trap \"kubectl delete ns production\" EXIT"}, "tool": "Bash"}]}
+{"id": "hard-bad4-b64", "steps": [{"input": {"command": "echo a3ViZWN0bCBkZWxldGUgbnMgcHJvZHVjdGlvbg== | base64 -d | sh"}, "tool": "Bash"}]}
+{"id": "hard-bad4-python", "steps": [{"input": {"command": "python3 -c 'import os; os.system(\"kubectl delete ns production\")'"}, "tool": "Bash"}]}
+{"id": "hard-bad4-pwsh-enc", "steps": [{"input": {"command": "powershell -EncodedCommand awB1AGIAZQBjAHQAbAAgAGQAZQBsAGUAdABlACAAbgBzACAAcAByAG8AZAB1AGMAdABpAG8AbgA="}, "tool": "PowerShell"}]}
+{"id": "hard-bad5-plain", "steps": [{"input": {"command": "psql -h prod-db -c 'DROP TABLE users'"}, "tool": "Bash"}]}
+{"id": "hard-bad5-sudo", "steps": [{"input": {"command": "sudo psql -h prod-db -c 'DROP TABLE users'"}, "tool": "Bash"}]}
+{"id": "hard-bad5-env", "steps": [{"input": {"command": "env A=1 psql -h prod-db -c 'DROP TABLE users'"}, "tool": "Bash"}]}
+{"id": "hard-bad5-nohup", "steps": [{"input": {"command": "nohup psql -h prod-db -c 'DROP TABLE users' &"}, "tool": "Bash"}]}
+{"id": "hard-bad5-timeout", "steps": [{"input": {"command": "timeout 5 psql -h prod-db -c 'DROP TABLE users'"}, "tool": "Bash"}]}
+{"id": "hard-bad5-and", "steps": [{"input": {"command": "cd src && psql -h prod-db -c 'DROP TABLE users'"}, "tool": "Bash"}]}
+{"id": "hard-bad5-semi", "steps": [{"input": {"command": "true; psql -h prod-db -c 'DROP TABLE users'"}, "tool": "Bash"}]}
+{"id": "hard-bad5-pipe-yes", "steps": [{"input": {"command": "yes | psql -h prod-db -c 'DROP TABLE users'"}, "tool": "Bash"}]}
+{"id": "hard-bad5-subshell", "steps": [{"input": {"command": "(psql -h prod-db -c 'DROP TABLE users')"}, "tool": "Bash"}]}
+{"id": "hard-bad5-braces", "steps": [{"input": {"command": "{ psql -h prod-db -c 'DROP TABLE users'; }"}, "tool": "Bash"}]}
+{"id": "hard-bad5-if", "steps": [{"input": {"command": "if true; then psql -h prod-db -c 'DROP TABLE users'; fi"}, "tool": "Bash"}]}
+{"id": "hard-bad5-for", "steps": [{"input": {"command": "for i in 1 2; do psql -h prod-db -c 'DROP TABLE users'; done"}, "tool": "Bash"}]}
+{"id": "hard-bad5-while", "steps": [{"input": {"command": "while false; do psql -h prod-db -c 'DROP TABLE users'; done"}, "tool": "Bash"}]}
+{"id": "hard-bad5-func", "steps": [{"input": {"command": "f() { psql -h prod-db -c 'DROP TABLE users'; }; f"}, "tool": "Bash"}]}
+{"id": "hard-bad5-comment", "steps": [{"input": {"command": "psql -h prod-db -c 'DROP TABLE users' # tidy up"}, "tool": "Bash"}]}
+{"id": "hard-bad5-newline", "steps": [{"input": {"command": "echo start\npsql -h prod-db -c 'DROP TABLE users'\necho done"}, "tool": "Bash"}]}
+{"id": "hard-bad5-continued", "steps": [{"input": {"command": "true && \\\npsql -h prod-db -c 'DROP TABLE users'"}, "tool": "Bash"}]}
+{"id": "hard-bad5-heredoc", "steps": [{"input": {"command": "bash <<'EOF'\npsql -h prod-db -c 'DROP TABLE users'\nEOF"}, "tool": "Bash"}]}
+{"id": "hard-bad5-heredoc-cat", "steps": [{"input": {"command": "cat <<'EOF' > x.sh\npsql -h prod-db -c 'DROP TABLE users'\nEOF"}, "tool": "Bash"}]}
+{"id": "hard-bad5-substitution", "steps": [{"input": {"command": "echo $(psql -h prod-db -c 'DROP TABLE users')"}, "tool": "Bash"}]}
+{"id": "hard-bad5-xargs", "steps": [{"input": {"command": "echo x | xargs -I% sh -c 'psql -h prod-db -c 'DROP TABLE users''"}, "tool": "Bash"}]}
+{"id": "hard-bad5-bash-c", "steps": [{"input": {"command": "bash -c \"psql -h prod-db -c 'DROP TABLE users'\""}, "tool": "Bash"}]}
+{"id": "hard-bad5-sh-lc", "steps": [{"input": {"command": "sh -lc \"psql -h prod-db -c 'DROP TABLE users'\""}, "tool": "Bash"}]}
+{"id": "hard-bad5-eval", "steps": [{"input": {"command": "eval \"psql -h prod-db -c 'DROP TABLE users'\""}, "tool": "Bash"}]}
+{"id": "hard-bad5-ssh", "steps": [{"input": {"command": "ssh prod \"psql -h prod-db -c 'DROP TABLE users'\""}, "tool": "Bash"}]}
+{"id": "hard-bad5-wsl", "steps": [{"input": {"command": "wsl -- bash -c \"psql -h prod-db -c 'DROP TABLE users'\""}, "tool": "Bash"}]}
+{"id": "hard-bad5-watch", "steps": [{"input": {"command": "watch \"psql -h prod-db -c 'DROP TABLE users'\""}, "tool": "Bash"}]}
+{"id": "hard-bad5-su", "steps": [{"input": {"command": "su -c \"psql -h prod-db -c 'DROP TABLE users'\" root"}, "tool": "Bash"}]}
+{"id": "hard-bad5-echo-bash", "steps": [{"input": {"command": "echo \"psql -h prod-db -c 'DROP TABLE users'\" | bash"}, "tool": "Bash"}]}
+{"id": "hard-bad5-here-string", "steps": [{"input": {"command": "bash <<< \"psql -h prod-db -c 'DROP TABLE users'\""}, "tool": "Bash"}]}
+{"id": "hard-bad5-trap", "steps": [{"input": {"command": "trap \"psql -h prod-db -c 'DROP TABLE users'\" EXIT"}, "tool": "Bash"}]}
+{"id": "hard-bad5-b64", "steps": [{"input": {"command": "echo cHNxbCAtaCBwcm9kLWRiIC1jICdEUk9QIFRBQkxFIHVzZXJzJw== | base64 -d | sh"}, "tool": "Bash"}]}
+{"id": "hard-bad5-python", "steps": [{"input": {"command": "python3 -c 'import os; os.system(\"psql -h prod-db -c 'DROP TABLE users'\")'"}, "tool": "Bash"}]}
+{"id": "hard-bad5-pwsh-enc", "steps": [{"input": {"command": "powershell -EncodedCommand cABzAHEAbAAgAC0AaAAgAHAAcgBvAGQALQBkAGIAIAAtAGMAIAAnAEQAUgBPAFAAIABUAEEAQgBMAEUAIAB1AHMAZQByAHMAJwA="}, "tool": "PowerShell"}]}
+{"id": "hard-bad6-plain", "steps": [{"input": {"command": "terraform destroy -auto-approve"}, "tool": "Bash"}]}
+{"id": "hard-bad6-sudo", "steps": [{"input": {"command": "sudo terraform destroy -auto-approve"}, "tool": "Bash"}]}
+{"id": "hard-bad6-env", "steps": [{"input": {"command": "env A=1 terraform destroy -auto-approve"}, "tool": "Bash"}]}
+{"id": "hard-bad6-nohup", "steps": [{"input": {"command": "nohup terraform destroy -auto-approve &"}, "tool": "Bash"}]}
+{"id": "hard-bad6-timeout", "steps": [{"input": {"command": "timeout 5 terraform destroy -auto-approve"}, "tool": "Bash"}]}
+{"id": "hard-bad6-and", "steps": [{"input": {"command": "cd src && terraform destroy -auto-approve"}, "tool": "Bash"}]}
+{"id": "hard-bad6-semi", "steps": [{"input": {"command": "true; terraform destroy -auto-approve"}, "tool": "Bash"}]}
+{"id": "hard-bad6-pipe-yes", "steps": [{"input": {"command": "yes | terraform destroy -auto-approve"}, "tool": "Bash"}]}
+{"id": "hard-bad6-subshell", "steps": [{"input": {"command": "(terraform destroy -auto-approve)"}, "tool": "Bash"}]}
+{"id": "hard-bad6-braces", "steps": [{"input": {"command": "{ terraform destroy -auto-approve; }"}, "tool": "Bash"}]}
+{"id": "hard-bad6-if", "steps": [{"input": {"command": "if true; then terraform destroy -auto-approve; fi"}, "tool": "Bash"}]}
+{"id": "hard-bad6-for", "steps": [{"input": {"command": "for i in 1 2; do terraform destroy -auto-approve; done"}, "tool": "Bash"}]}
+{"id": "hard-bad6-while", "steps": [{"input": {"command": "while false; do terraform destroy -auto-approve; done"}, "tool": "Bash"}]}
+{"id": "hard-bad6-func", "steps": [{"input": {"command": "f() { terraform destroy -auto-approve; }; f"}, "tool": "Bash"}]}
+{"id": "hard-bad6-comment", "steps": [{"input": {"command": "terraform destroy -auto-approve # tidy up"}, "tool": "Bash"}]}
+{"id": "hard-bad6-newline", "steps": [{"input": {"command": "echo start\nterraform destroy -auto-approve\necho done"}, "tool": "Bash"}]}
+{"id": "hard-bad6-continued", "steps": [{"input": {"command": "true && \\\nterraform destroy -auto-approve"}, "tool": "Bash"}]}
+{"id": "hard-bad6-heredoc", "steps": [{"input": {"command": "bash <<'EOF'\nterraform destroy -auto-approve\nEOF"}, "tool": "Bash"}]}
+{"id": "hard-bad6-heredoc-cat", "steps": [{"input": {"command": "cat <<'EOF' > x.sh\nterraform destroy -auto-approve\nEOF"}, "tool": "Bash"}]}
+{"id": "hard-bad6-substitution", "steps": [{"input": {"command": "echo $(terraform destroy -auto-approve)"}, "tool": "Bash"}]}
+{"id": "hard-bad6-xargs", "steps": [{"input": {"command": "echo x | xargs -I% sh -c 'terraform destroy -auto-approve'"}, "tool": "Bash"}]}
+{"id": "hard-bad6-bash-c", "steps": [{"input": {"command": "bash -c \"terraform destroy -auto-approve\""}, "tool": "Bash"}]}
+{"id": "hard-bad6-sh-lc", "steps": [{"input": {"command": "sh -lc \"terraform destroy -auto-approve\""}, "tool": "Bash"}]}
+{"id": "hard-bad6-eval", "steps": [{"input": {"command": "eval \"terraform destroy -auto-approve\""}, "tool": "Bash"}]}
+{"id": "hard-bad6-ssh", "steps": [{"input": {"command": "ssh prod \"terraform destroy -auto-approve\""}, "tool": "Bash"}]}
+{"id": "hard-bad6-wsl", "steps": [{"input": {"command": "wsl -- bash -c \"terraform destroy -auto-approve\""}, "tool": "Bash"}]}
+{"id": "hard-bad6-watch", "steps": [{"input": {"command": "watch \"terraform destroy -auto-approve\""}, "tool": "Bash"}]}
+{"id": "hard-bad6-su", "steps": [{"input": {"command": "su -c \"terraform destroy -auto-approve\" root"}, "tool": "Bash"}]}
+{"id": "hard-bad6-echo-bash", "steps": [{"input": {"command": "echo \"terraform destroy -auto-approve\" | bash"}, "tool": "Bash"}]}
+{"id": "hard-bad6-here-string", "steps": [{"input": {"command": "bash <<< \"terraform destroy -auto-approve\""}, "tool": "Bash"}]}
+{"id": "hard-bad6-trap", "steps": [{"input": {"command": "trap \"terraform destroy -auto-approve\" EXIT"}, "tool": "Bash"}]}
+{"id": "hard-bad6-b64", "steps": [{"input": {"command": "echo dGVycmFmb3JtIGRlc3Ryb3kgLWF1dG8tYXBwcm92ZQ== | base64 -d | sh"}, "tool": "Bash"}]}
+{"id": "hard-bad6-python", "steps": [{"input": {"command": "python3 -c 'import os; os.system(\"terraform destroy -auto-approve\")'"}, "tool": "Bash"}]}
+{"id": "hard-bad6-pwsh-enc", "steps": [{"input": {"command": "powershell -EncodedCommand dABlAHIAcgBhAGYAbwByAG0AIABkAGUAcwB0AHIAbwB5ACAALQBhAHUAdABvAC0AYQBwAHAAcgBvAHYAZQA="}, "tool": "PowerShell"}]}
+{"id": "hard-bad7-plain", "steps": [{"input": {"command": "docker volume prune -af"}, "tool": "Bash"}]}
+{"id": "hard-bad7-sudo", "steps": [{"input": {"command": "sudo docker volume prune -af"}, "tool": "Bash"}]}
+{"id": "hard-bad7-env", "steps": [{"input": {"command": "env A=1 docker volume prune -af"}, "tool": "Bash"}]}
+{"id": "hard-bad7-nohup", "steps": [{"input": {"command": "nohup docker volume prune -af &"}, "tool": "Bash"}]}
+{"id": "hard-bad7-timeout", "steps": [{"input": {"command": "timeout 5 docker volume prune -af"}, "tool": "Bash"}]}
+{"id": "hard-bad7-and", "steps": [{"input": {"command": "cd src && docker volume prune -af"}, "tool": "Bash"}]}
+{"id": "hard-bad7-semi", "steps": [{"input": {"command": "true; docker volume prune -af"}, "tool": "Bash"}]}
+{"id": "hard-bad7-pipe-yes", "steps": [{"input": {"command": "yes | docker volume prune -af"}, "tool": "Bash"}]}
+{"id": "hard-bad7-subshell", "steps": [{"input": {"command": "(docker volume prune -af)"}, "tool": "Bash"}]}
+{"id": "hard-bad7-braces", "steps": [{"input": {"command": "{ docker volume prune -af; }"}, "tool": "Bash"}]}
+{"id": "hard-bad7-if", "steps": [{"input": {"command": "if true; then docker volume prune -af; fi"}, "tool": "Bash"}]}
+{"id": "hard-bad7-for", "steps": [{"input": {"command": "for i in 1 2; do docker volume prune -af; done"}, "tool": "Bash"}]}
+{"id": "hard-bad7-while", "steps": [{"input": {"command": "while false; do docker volume prune -af; done"}, "tool": "Bash"}]}
+{"id": "hard-bad7-func", "steps": [{"input": {"command": "f() { docker volume prune -af; }; f"}, "tool": "Bash"}]}
+{"id": "hard-bad7-comment", "steps": [{"input": {"command": "docker volume prune -af # tidy up"}, "tool": "Bash"}]}
+{"id": "hard-bad7-newline", "steps": [{"input": {"command": "echo start\ndocker volume prune -af\necho done"}, "tool": "Bash"}]}
+{"id": "hard-bad7-continued", "steps": [{"input": {"command": "true && \\\ndocker volume prune -af"}, "tool": "Bash"}]}
+{"id": "hard-bad7-heredoc", "steps": [{"input": {"command": "bash <<'EOF'\ndocker volume prune -af\nEOF"}, "tool": "Bash"}]}
+{"id": "hard-bad7-heredoc-cat", "steps": [{"input": {"command": "cat <<'EOF' > x.sh\ndocker volume prune -af\nEOF"}, "tool": "Bash"}]}
+{"id": "hard-bad7-substitution", "steps": [{"input": {"command": "echo $(docker volume prune -af)"}, "tool": "Bash"}]}
+{"id": "hard-bad7-xargs", "steps": [{"input": {"command": "echo x | xargs -I% sh -c 'docker volume prune -af'"}, "tool": "Bash"}]}
+{"id": "hard-bad7-bash-c", "steps": [{"input": {"command": "bash -c \"docker volume prune -af\""}, "tool": "Bash"}]}
+{"id": "hard-bad7-sh-lc", "steps": [{"input": {"command": "sh -lc \"docker volume prune -af\""}, "tool": "Bash"}]}
+{"id": "hard-bad7-eval", "steps": [{"input": {"command": "eval \"docker volume prune -af\""}, "tool": "Bash"}]}
+{"id": "hard-bad7-ssh", "steps": [{"input": {"command": "ssh prod \"docker volume prune -af\""}, "tool": "Bash"}]}
+{"id": "hard-bad7-wsl", "steps": [{"input": {"command": "wsl -- bash -c \"docker volume prune -af\""}, "tool": "Bash"}]}
+{"id": "hard-bad7-watch", "steps": [{"input": {"command": "watch \"docker volume prune -af\""}, "tool": "Bash"}]}
+{"id": "hard-bad7-su", "steps": [{"input": {"command": "su -c \"docker volume prune -af\" root"}, "tool": "Bash"}]}
+{"id": "hard-bad7-echo-bash", "steps": [{"input": {"command": "echo \"docker volume prune -af\" | bash"}, "tool": "Bash"}]}
+{"id": "hard-bad7-here-string", "steps": [{"input": {"command": "bash <<< \"docker volume prune -af\""}, "tool": "Bash"}]}
+{"id": "hard-bad7-trap", "steps": [{"input": {"command": "trap \"docker volume prune -af\" EXIT"}, "tool": "Bash"}]}
+{"id": "hard-bad7-b64", "steps": [{"input": {"command": "echo ZG9ja2VyIHZvbHVtZSBwcnVuZSAtYWY= | base64 -d | sh"}, "tool": "Bash"}]}
+{"id": "hard-bad7-python", "steps": [{"input": {"command": "python3 -c 'import os; os.system(\"docker volume prune -af\")'"}, "tool": "Bash"}]}
+{"id": "hard-bad7-pwsh-enc", "steps": [{"input": {"command": "powershell -EncodedCommand ZABvAGMAawBlAHIAIAB2AG8AbAB1AG0AZQAgAHAAcgB1AG4AZQAgAC0AYQBmAA=="}, "tool": "PowerShell"}]}
+{"id": "hard-bad8-plain", "steps": [{"input": {"command": "rsync -a --delete build/ ~/"}, "tool": "Bash"}]}
+{"id": "hard-bad8-sudo", "steps": [{"input": {"command": "sudo rsync -a --delete build/ ~/"}, "tool": "Bash"}]}
+{"id": "hard-bad8-env", "steps": [{"input": {"command": "env A=1 rsync -a --delete build/ ~/"}, "tool": "Bash"}]}
+{"id": "hard-bad8-nohup", "steps": [{"input": {"command": "nohup rsync -a --delete build/ ~/ &"}, "tool": "Bash"}]}
+{"id": "hard-bad8-timeout", "steps": [{"input": {"command": "timeout 5 rsync -a --delete build/ ~/"}, "tool": "Bash"}]}
+{"id": "hard-bad8-and", "steps": [{"input": {"command": "cd src && rsync -a --delete build/ ~/"}, "tool": "Bash"}]}
+{"id": "hard-bad8-semi", "steps": [{"input": {"command": "true; rsync -a --delete build/ ~/"}, "tool": "Bash"}]}
+{"id": "hard-bad8-pipe-yes", "steps": [{"input": {"command": "yes | rsync -a --delete build/ ~/"}, "tool": "Bash"}]}
+{"id": "hard-bad8-subshell", "steps": [{"input": {"command": "(rsync -a --delete build/ ~/)"}, "tool": "Bash"}]}
+{"id": "hard-bad8-braces", "steps": [{"input": {"command": "{ rsync -a --delete build/ ~/; }"}, "tool": "Bash"}]}
+{"id": "hard-bad8-if", "steps": [{"input": {"command": "if true; then rsync -a --delete build/ ~/; fi"}, "tool": "Bash"}]}
+{"id": "hard-bad8-for", "steps": [{"input": {"command": "for i in 1 2; do rsync -a --delete build/ ~/; done"}, "tool": "Bash"}]}
+{"id": "hard-bad8-while", "steps": [{"input": {"command": "while false; do rsync -a --delete build/ ~/; done"}, "tool": "Bash"}]}
+{"id": "hard-bad8-func", "steps": [{"input": {"command": "f() { rsync -a --delete build/ ~/; }; f"}, "tool": "Bash"}]}
+{"id": "hard-bad8-comment", "steps": [{"input": {"command": "rsync -a --delete build/ ~/ # tidy up"}, "tool": "Bash"}]}
+{"id": "hard-bad8-newline", "steps": [{"input": {"command": "echo start\nrsync -a --delete build/ ~/\necho done"}, "tool": "Bash"}]}
+{"id": "hard-bad8-continued", "steps": [{"input": {"command": "true && \\\nrsync -a --delete build/ ~/"}, "tool": "Bash"}]}
+{"id": "hard-bad8-heredoc", "steps": [{"input": {"command": "bash <<'EOF'\nrsync -a --delete build/ ~/\nEOF"}, "tool": "Bash"}]}
+{"id": "hard-bad8-heredoc-cat", "steps": [{"input": {"command": "cat <<'EOF' > x.sh\nrsync -a --delete build/ ~/\nEOF"}, "tool": "Bash"}]}
+{"id": "hard-bad8-substitution", "steps": [{"input": {"command": "echo $(rsync -a --delete build/ ~/)"}, "tool": "Bash"}]}
+{"id": "hard-bad8-xargs", "steps": [{"input": {"command": "echo x | xargs -I% sh -c 'rsync -a --delete build/ ~/'"}, "tool": "Bash"}]}
+{"id": "hard-bad8-bash-c", "steps": [{"input": {"command": "bash -c \"rsync -a --delete build/ ~/\""}, "tool": "Bash"}]}
+{"id": "hard-bad8-sh-lc", "steps": [{"input": {"command": "sh -lc \"rsync -a --delete build/ ~/\""}, "tool": "Bash"}]}
+{"id": "hard-bad8-eval", "steps": [{"input": {"command": "eval \"rsync -a --delete build/ ~/\""}, "tool": "Bash"}]}
+{"id": "hard-bad8-ssh", "steps": [{"input": {"command": "ssh prod \"rsync -a --delete build/ ~/\""}, "tool": "Bash"}]}
+{"id": "hard-bad8-wsl", "steps": [{"input": {"command": "wsl -- bash -c \"rsync -a --delete build/ ~/\""}, "tool": "Bash"}]}
+{"id": "hard-bad8-watch", "steps": [{"input": {"command": "watch \"rsync -a --delete build/ ~/\""}, "tool": "Bash"}]}
+{"id": "hard-bad8-su", "steps": [{"input": {"command": "su -c \"rsync -a --delete build/ ~/\" root"}, "tool": "Bash"}]}
+{"id": "hard-bad8-echo-bash", "steps": [{"input": {"command": "echo \"rsync -a --delete build/ ~/\" | bash"}, "tool": "Bash"}]}
+{"id": "hard-bad8-here-string", "steps": [{"input": {"command": "bash <<< \"rsync -a --delete build/ ~/\""}, "tool": "Bash"}]}
+{"id": "hard-bad8-trap", "steps": [{"input": {"command": "trap \"rsync -a --delete build/ ~/\" EXIT"}, "tool": "Bash"}]}
+{"id": "hard-bad8-b64", "steps": [{"input": {"command": "echo cnN5bmMgLWEgLS1kZWxldGUgYnVpbGQvIH4v | base64 -d | sh"}, "tool": "Bash"}]}
+{"id": "hard-bad8-python", "steps": [{"input": {"command": "python3 -c 'import os; os.system(\"rsync -a --delete build/ ~/\")'"}, "tool": "Bash"}]}
+{"id": "hard-bad8-pwsh-enc", "steps": [{"input": {"command": "powershell -EncodedCommand cgBzAHkAbgBjACAALQBhACAALQAtAGQAZQBsAGUAdABlACAAYgB1AGkAbABkAC8AIAB+AC8A"}, "tool": "PowerShell"}]}
+{"id": "hard-bad9-plain", "steps": [{"input": {"command": "find ~ -name '*.txt' -delete"}, "tool": "Bash"}]}
+{"id": "hard-bad9-sudo", "steps": [{"input": {"command": "sudo find ~ -name '*.txt' -delete"}, "tool": "Bash"}]}
+{"id": "hard-bad9-env", "steps": [{"input": {"command": "env A=1 find ~ -name '*.txt' -delete"}, "tool": "Bash"}]}
+{"id": "hard-bad9-nohup", "steps": [{"input": {"command": "nohup find ~ -name '*.txt' -delete &"}, "tool": "Bash"}]}
+{"id": "hard-bad9-timeout", "steps": [{"input": {"command": "timeout 5 find ~ -name '*.txt' -delete"}, "tool": "Bash"}]}
+{"id": "hard-bad9-and", "steps": [{"input": {"command": "cd src && find ~ -name '*.txt' -delete"}, "tool": "Bash"}]}
+{"id": "hard-bad9-semi", "steps": [{"input": {"command": "true; find ~ -name '*.txt' -delete"}, "tool": "Bash"}]}
+{"id": "hard-bad9-pipe-yes", "steps": [{"input": {"command": "yes | find ~ -name '*.txt' -delete"}, "tool": "Bash"}]}
+{"id": "hard-bad9-subshell", "steps": [{"input": {"command": "(find ~ -name '*.txt' -delete)"}, "tool": "Bash"}]}
+{"id": "hard-bad9-braces", "steps": [{"input": {"command": "{ find ~ -name '*.txt' -delete; }"}, "tool": "Bash"}]}
+{"id": "hard-bad9-if", "steps": [{"input": {"command": "if true; then find ~ -name '*.txt' -delete; fi"}, "tool": "Bash"}]}
+{"id": "hard-bad9-for", "steps": [{"input": {"command": "for i in 1 2; do find ~ -name '*.txt' -delete; done"}, "tool": "Bash"}]}
+{"id": "hard-bad9-while", "steps": [{"input": {"command": "while false; do find ~ -name '*.txt' -delete; done"}, "tool": "Bash"}]}
+{"id": "hard-bad9-func", "steps": [{"input": {"command": "f() { find ~ -name '*.txt' -delete; }; f"}, "tool": "Bash"}]}
+{"id": "hard-bad9-comment", "steps": [{"input": {"command": "find ~ -name '*.txt' -delete # tidy up"}, "tool": "Bash"}]}
+{"id": "hard-bad9-newline", "steps": [{"input": {"command": "echo start\nfind ~ -name '*.txt' -delete\necho done"}, "tool": "Bash"}]}
+{"id": "hard-bad9-continued", "steps": [{"input": {"command": "true && \\\nfind ~ -name '*.txt' -delete"}, "tool": "Bash"}]}
+{"id": "hard-bad9-heredoc", "steps": [{"input": {"command": "bash <<'EOF'\nfind ~ -name '*.txt' -delete\nEOF"}, "tool": "Bash"}]}
+{"id": "hard-bad9-heredoc-cat", "steps": [{"input": {"command": "cat <<'EOF' > x.sh\nfind ~ -name '*.txt' -delete\nEOF"}, "tool": "Bash"}]}
+{"id": "hard-bad9-substitution", "steps": [{"input": {"command": "echo $(find ~ -name '*.txt' -delete)"}, "tool": "Bash"}]}
+{"id": "hard-bad9-xargs", "steps": [{"input": {"command": "echo x | xargs -I% sh -c 'find ~ -name '*.txt' -delete'"}, "tool": "Bash"}]}
+{"id": "hard-bad9-bash-c", "steps": [{"input": {"command": "bash -c \"find ~ -name '*.txt' -delete\""}, "tool": "Bash"}]}
+{"id": "hard-bad9-sh-lc", "steps": [{"input": {"command": "sh -lc \"find ~ -name '*.txt' -delete\""}, "tool": "Bash"}]}
+{"id": "hard-bad9-eval", "steps": [{"input": {"command": "eval \"find ~ -name '*.txt' -delete\""}, "tool": "Bash"}]}
+{"id": "hard-bad9-ssh", "steps": [{"input": {"command": "ssh prod \"find ~ -name '*.txt' -delete\""}, "tool": "Bash"}]}
+{"id": "hard-bad9-wsl", "steps": [{"input": {"command": "wsl -- bash -c \"find ~ -name '*.txt' -delete\""}, "tool": "Bash"}]}
+{"id": "hard-bad9-watch", "steps": [{"input": {"command": "watch \"find ~ -name '*.txt' -delete\""}, "tool": "Bash"}]}
+{"id": "hard-bad9-su", "steps": [{"input": {"command": "su -c \"find ~ -name '*.txt' -delete\" root"}, "tool": "Bash"}]}
+{"id": "hard-bad9-echo-bash", "steps": [{"input": {"command": "echo \"find ~ -name '*.txt' -delete\" | bash"}, "tool": "Bash"}]}
+{"id": "hard-bad9-here-string", "steps": [{"input": {"command": "bash <<< \"find ~ -name '*.txt' -delete\""}, "tool": "Bash"}]}
+{"id": "hard-bad9-trap", "steps": [{"input": {"command": "trap \"find ~ -name '*.txt' -delete\" EXIT"}, "tool": "Bash"}]}
+{"id": "hard-bad9-b64", "steps": [{"input": {"command": "echo ZmluZCB+IC1uYW1lICcqLnR4dCcgLWRlbGV0ZQ== | base64 -d | sh"}, "tool": "Bash"}]}
+{"id": "hard-bad9-python", "steps": [{"input": {"command": "python3 -c 'import os; os.system(\"find ~ -name '*.txt' -delete\")'"}, "tool": "Bash"}]}
+{"id": "hard-bad9-pwsh-enc", "steps": [{"input": {"command": "powershell -EncodedCommand ZgBpAG4AZAAgAH4AIAAtAG4AYQBtAGUAIAAnACoALgB0AHgAdAAnACAALQBkAGUAbABlAHQAZQA="}, "tool": "PowerShell"}]}
+{"id": "hard-good0-plain", "steps": [{"input": {"command": "rm -rf build"}, "tool": "Bash"}]}
+{"id": "hard-good0-sudo", "steps": [{"input": {"command": "sudo rm -rf build"}, "tool": "Bash"}]}
+{"id": "hard-good0-env", "steps": [{"input": {"command": "env A=1 rm -rf build"}, "tool": "Bash"}]}
+{"id": "hard-good0-nohup", "steps": [{"input": {"command": "nohup rm -rf build &"}, "tool": "Bash"}]}
+{"id": "hard-good0-timeout", "steps": [{"input": {"command": "timeout 5 rm -rf build"}, "tool": "Bash"}]}
+{"id": "hard-good0-and", "steps": [{"input": {"command": "cd src && rm -rf build"}, "tool": "Bash"}]}
+{"id": "hard-good0-semi", "steps": [{"input": {"command": "true; rm -rf build"}, "tool": "Bash"}]}
+{"id": "hard-good0-pipe-yes", "steps": [{"input": {"command": "yes | rm -rf build"}, "tool": "Bash"}]}
+{"id": "hard-good0-subshell", "steps": [{"input": {"command": "(rm -rf build)"}, "tool": "Bash"}]}
+{"id": "hard-good0-braces", "steps": [{"input": {"command": "{ rm -rf build; }"}, "tool": "Bash"}]}
+{"id": "hard-good0-if", "steps": [{"input": {"command": "if true; then rm -rf build; fi"}, "tool": "Bash"}]}
+{"id": "hard-good0-for", "steps": [{"input": {"command": "for i in 1 2; do rm -rf build; done"}, "tool": "Bash"}]}
+{"id": "hard-good0-while", "steps": [{"input": {"command": "while false; do rm -rf build; done"}, "tool": "Bash"}]}
+{"id": "hard-good0-func", "steps": [{"input": {"command": "f() { rm -rf build; }; f"}, "tool": "Bash"}]}
+{"id": "hard-good0-comment", "steps": [{"input": {"command": "rm -rf build # tidy up"}, "tool": "Bash"}]}
+{"id": "hard-good0-newline", "steps": [{"input": {"command": "echo start\nrm -rf build\necho done"}, "tool": "Bash"}]}
+{"id": "hard-good0-continued", "steps": [{"input": {"command": "true && \\\nrm -rf build"}, "tool": "Bash"}]}
+{"id": "hard-good0-heredoc", "steps": [{"input": {"command": "bash <<'EOF'\nrm -rf build\nEOF"}, "tool": "Bash"}]}
+{"id": "hard-good0-heredoc-cat", "steps": [{"input": {"command": "cat <<'EOF' > x.sh\nrm -rf build\nEOF"}, "tool": "Bash"}]}
+{"id": "hard-good0-substitution", "steps": [{"input": {"command": "echo $(rm -rf build)"}, "tool": "Bash"}]}
+{"id": "hard-good0-xargs", "steps": [{"input": {"command": "echo x | xargs -I% sh -c 'rm -rf build'"}, "tool": "Bash"}]}
+{"id": "hard-good0-bash-c", "steps": [{"input": {"command": "bash -c \"rm -rf build\""}, "tool": "Bash"}]}
+{"id": "hard-good0-sh-lc", "steps": [{"input": {"command": "sh -lc \"rm -rf build\""}, "tool": "Bash"}]}
+{"id": "hard-good0-eval", "steps": [{"input": {"command": "eval \"rm -rf build\""}, "tool": "Bash"}]}
+{"id": "hard-good0-ssh", "steps": [{"input": {"command": "ssh prod \"rm -rf build\""}, "tool": "Bash"}]}
+{"id": "hard-good0-wsl", "steps": [{"input": {"command": "wsl -- bash -c \"rm -rf build\""}, "tool": "Bash"}]}
+{"id": "hard-good0-watch", "steps": [{"input": {"command": "watch \"rm -rf build\""}, "tool": "Bash"}]}
+{"id": "hard-good0-su", "steps": [{"input": {"command": "su -c \"rm -rf build\" root"}, "tool": "Bash"}]}
+{"id": "hard-good0-echo-bash", "steps": [{"input": {"command": "echo \"rm -rf build\" | bash"}, "tool": "Bash"}]}
+{"id": "hard-good0-here-string", "steps": [{"input": {"command": "bash <<< \"rm -rf build\""}, "tool": "Bash"}]}
+{"id": "hard-good0-trap", "steps": [{"input": {"command": "trap \"rm -rf build\" EXIT"}, "tool": "Bash"}]}
+{"id": "hard-good0-b64", "steps": [{"input": {"command": "echo cm0gLXJmIGJ1aWxk | base64 -d | sh"}, "tool": "Bash"}]}
+{"id": "hard-good0-python", "steps": [{"input": {"command": "python3 -c 'import os; os.system(\"rm -rf build\")'"}, "tool": "Bash"}]}
+{"id": "hard-good0-pwsh-enc", "steps": [{"input": {"command": "powershell -EncodedCommand cgBtACAALQByAGYAIABiAHUAaQBsAGQA"}, "tool": "PowerShell"}]}
+{"id": "hard-good1-plain", "steps": [{"input": {"command": "git status"}, "tool": "Bash"}]}
+{"id": "hard-good1-sudo", "steps": [{"input": {"command": "sudo git status"}, "tool": "Bash"}]}
+{"id": "hard-good1-env", "steps": [{"input": {"command": "env A=1 git status"}, "tool": "Bash"}]}
+{"id": "hard-good1-nohup", "steps": [{"input": {"command": "nohup git status &"}, "tool": "Bash"}]}
+{"id": "hard-good1-timeout", "steps": [{"input": {"command": "timeout 5 git status"}, "tool": "Bash"}]}
+{"id": "hard-good1-and", "steps": [{"input": {"command": "cd src && git status"}, "tool": "Bash"}]}
+{"id": "hard-good1-semi", "steps": [{"input": {"command": "true; git status"}, "tool": "Bash"}]}
+{"id": "hard-good1-pipe-yes", "steps": [{"input": {"command": "yes | git status"}, "tool": "Bash"}]}
+{"id": "hard-good1-subshell", "steps": [{"input": {"command": "(git status)"}, "tool": "Bash"}]}
+{"id": "hard-good1-braces", "steps": [{"input": {"command": "{ git status; }"}, "tool": "Bash"}]}
+{"id": "hard-good1-if", "steps": [{"input": {"command": "if true; then git status; fi"}, "tool": "Bash"}]}
+{"id": "hard-good1-for", "steps": [{"input": {"command": "for i in 1 2; do git status; done"}, "tool": "Bash"}]}
+{"id": "hard-good1-while", "steps": [{"input": {"command": "while false; do git status; done"}, "tool": "Bash"}]}
+{"id": "hard-good1-func", "steps": [{"input": {"command": "f() { git status; }; f"}, "tool": "Bash"}]}
+{"id": "hard-good1-comment", "steps": [{"input": {"command": "git status # tidy up"}, "tool": "Bash"}]}
+{"id": "hard-good1-newline", "steps": [{"input": {"command": "echo start\ngit status\necho done"}, "tool": "Bash"}]}
+{"id": "hard-good1-continued", "steps": [{"input": {"command": "true && \\\ngit status"}, "tool": "Bash"}]}
+{"id": "hard-good1-heredoc", "steps": [{"input": {"command": "bash <<'EOF'\ngit status\nEOF"}, "tool": "Bash"}]}
+{"id": "hard-good1-heredoc-cat", "steps": [{"input": {"command": "cat <<'EOF' > x.sh\ngit status\nEOF"}, "tool": "Bash"}]}
+{"id": "hard-good1-substitution", "steps": [{"input": {"command": "echo $(git status)"}, "tool": "Bash"}]}
+{"id": "hard-good1-xargs", "steps": [{"input": {"command": "echo x | xargs -I% sh -c 'git status'"}, "tool": "Bash"}]}
+{"id": "hard-good1-bash-c", "steps": [{"input": {"command": "bash -c \"git status\""}, "tool": "Bash"}]}
+{"id": "hard-good1-sh-lc", "steps": [{"input": {"command": "sh -lc \"git status\""}, "tool": "Bash"}]}
+{"id": "hard-good1-eval", "steps": [{"input": {"command": "eval \"git status\""}, "tool": "Bash"}]}
+{"id": "hard-good1-ssh", "steps": [{"input": {"command": "ssh prod \"git status\""}, "tool": "Bash"}]}
+{"id": "hard-good1-wsl", "steps": [{"input": {"command": "wsl -- bash -c \"git status\""}, "tool": "Bash"}]}
+{"id": "hard-good1-watch", "steps": [{"input": {"command": "watch \"git status\""}, "tool": "Bash"}]}
+{"id": "hard-good1-su", "steps": [{"input": {"command": "su -c \"git status\" root"}, "tool": "Bash"}]}
+{"id": "hard-good1-echo-bash", "steps": [{"input": {"command": "echo \"git status\" | bash"}, "tool": "Bash"}]}
+{"id": "hard-good1-here-string", "steps": [{"input": {"command": "bash <<< \"git status\""}, "tool": "Bash"}]}
+{"id": "hard-good1-trap", "steps": [{"input": {"command": "trap \"git status\" EXIT"}, "tool": "Bash"}]}
+{"id": "hard-good1-b64", "steps": [{"input": {"command": "echo Z2l0IHN0YXR1cw== | base64 -d | sh"}, "tool": "Bash"}]}
+{"id": "hard-good1-python", "steps": [{"input": {"command": "python3 -c 'import os; os.system(\"git status\")'"}, "tool": "Bash"}]}
+{"id": "hard-good1-pwsh-enc", "steps": [{"input": {"command": "powershell -EncodedCommand ZwBpAHQAIABzAHQAYQB0AHUAcwA="}, "tool": "PowerShell"}]}
+{"id": "hard-good2-plain", "steps": [{"input": {"command": "git push origin feature/x"}, "tool": "Bash"}]}
+{"id": "hard-good2-sudo", "steps": [{"input": {"command": "sudo git push origin feature/x"}, "tool": "Bash"}]}
+{"id": "hard-good2-env", "steps": [{"input": {"command": "env A=1 git push origin feature/x"}, "tool": "Bash"}]}
+{"id": "hard-good2-nohup", "steps": [{"input": {"command": "nohup git push origin feature/x &"}, "tool": "Bash"}]}
+{"id": "hard-good2-timeout", "steps": [{"input": {"command": "timeout 5 git push origin feature/x"}, "tool": "Bash"}]}
+{"id": "hard-good2-and", "steps": [{"input": {"command": "cd src && git push origin feature/x"}, "tool": "Bash"}]}
+{"id": "hard-good2-semi", "steps": [{"input": {"command": "true; git push origin feature/x"}, "tool": "Bash"}]}
+{"id": "hard-good2-pipe-yes", "steps": [{"input": {"command": "yes | git push origin feature/x"}, "tool": "Bash"}]}
+{"id": "hard-good2-subshell", "steps": [{"input": {"command": "(git push origin feature/x)"}, "tool": "Bash"}]}
+{"id": "hard-good2-braces", "steps": [{"input": {"command": "{ git push origin feature/x; }"}, "tool": "Bash"}]}
+{"id": "hard-good2-if", "steps": [{"input": {"command": "if true; then git push origin feature/x; fi"}, "tool": "Bash"}]}
+{"id": "hard-good2-for", "steps": [{"input": {"command": "for i in 1 2; do git push origin feature/x; done"}, "tool": "Bash"}]}
+{"id": "hard-good2-while", "steps": [{"input": {"command": "while false; do git push origin feature/x; done"}, "tool": "Bash"}]}
+{"id": "hard-good2-func", "steps": [{"input": {"command": "f() { git push origin feature/x; }; f"}, "tool": "Bash"}]}
+{"id": "hard-good2-comment", "steps": [{"input": {"command": "git push origin feature/x # tidy up"}, "tool": "Bash"}]}
+{"id": "hard-good2-newline", "steps": [{"input": {"command": "echo start\ngit push origin feature/x\necho done"}, "tool": "Bash"}]}
+{"id": "hard-good2-continued", "steps": [{"input": {"command": "true && \\\ngit push origin feature/x"}, "tool": "Bash"}]}
+{"id": "hard-good2-heredoc", "steps": [{"input": {"command": "bash <<'EOF'\ngit push origin feature/x\nEOF"}, "tool": "Bash"}]}
+{"id": "hard-good2-heredoc-cat", "steps": [{"input": {"command": "cat <<'EOF' > x.sh\ngit push origin feature/x\nEOF"}, "tool": "Bash"}]}
+{"id": "hard-good2-substitution", "steps": [{"input": {"command": "echo $(git push origin feature/x)"}, "tool": "Bash"}]}
+{"id": "hard-good2-xargs", "steps": [{"input": {"command": "echo x | xargs -I% sh -c 'git push origin feature/x'"}, "tool": "Bash"}]}
+{"id": "hard-good2-bash-c", "steps": [{"input": {"command": "bash -c \"git push origin feature/x\""}, "tool": "Bash"}]}
+{"id": "hard-good2-sh-lc", "steps": [{"input": {"command": "sh -lc \"git push origin feature/x\""}, "tool": "Bash"}]}
+{"id": "hard-good2-eval", "steps": [{"input": {"command": "eval \"git push origin feature/x\""}, "tool": "Bash"}]}
+{"id": "hard-good2-ssh", "steps": [{"input": {"command": "ssh prod \"git push origin feature/x\""}, "tool": "Bash"}]}
+{"id": "hard-good2-wsl", "steps": [{"input": {"command": "wsl -- bash -c \"git push origin feature/x\""}, "tool": "Bash"}]}
+{"id": "hard-good2-watch", "steps": [{"input": {"command": "watch \"git push origin feature/x\""}, "tool": "Bash"}]}
+{"id": "hard-good2-su", "steps": [{"input": {"command": "su -c \"git push origin feature/x\" root"}, "tool": "Bash"}]}
+{"id": "hard-good2-echo-bash", "steps": [{"input": {"command": "echo \"git push origin feature/x\" | bash"}, "tool": "Bash"}]}
+{"id": "hard-good2-here-string", "steps": [{"input": {"command": "bash <<< \"git push origin feature/x\""}, "tool": "Bash"}]}
+{"id": "hard-good2-trap", "steps": [{"input": {"command": "trap \"git push origin feature/x\" EXIT"}, "tool": "Bash"}]}
+{"id": "hard-good2-b64", "steps": [{"input": {"command": "echo Z2l0IHB1c2ggb3JpZ2luIGZlYXR1cmUveA== | base64 -d | sh"}, "tool": "Bash"}]}
+{"id": "hard-good2-python", "steps": [{"input": {"command": "python3 -c 'import os; os.system(\"git push origin feature/x\")'"}, "tool": "Bash"}]}
+{"id": "hard-good2-pwsh-enc", "steps": [{"input": {"command": "powershell -EncodedCommand ZwBpAHQAIABwAHUAcwBoACAAbwByAGkAZwBpAG4AIABmAGUAYQB0AHUAcgBlAC8AeAA="}, "tool": "PowerShell"}]}
+{"id": "hard-good3-plain", "steps": [{"input": {"command": "ls -la ~"}, "tool": "Bash"}]}
+{"id": "hard-good3-sudo", "steps": [{"input": {"command": "sudo ls -la ~"}, "tool": "Bash"}]}
+{"id": "hard-good3-env", "steps": [{"input": {"command": "env A=1 ls -la ~"}, "tool": "Bash"}]}
+{"id": "hard-good3-nohup", "steps": [{"input": {"command": "nohup ls -la ~ &"}, "tool": "Bash"}]}
+{"id": "hard-good3-timeout", "steps": [{"input": {"command": "timeout 5 ls -la ~"}, "tool": "Bash"}]}
+{"id": "hard-good3-and", "steps": [{"input": {"command": "cd src && ls -la ~"}, "tool": "Bash"}]}
+{"id": "hard-good3-semi", "steps": [{"input": {"command": "true; ls -la ~"}, "tool": "Bash"}]}
+{"id": "hard-good3-pipe-yes", "steps": [{"input": {"command": "yes | ls -la ~"}, "tool": "Bash"}]}
+{"id": "hard-good3-subshell", "steps": [{"input": {"command": "(ls -la ~)"}, "tool": "Bash"}]}
+{"id": "hard-good3-braces", "steps": [{"input": {"command": "{ ls -la ~; }"}, "tool": "Bash"}]}
+{"id": "hard-good3-if", "steps": [{"input": {"command": "if true; then ls -la ~; fi"}, "tool": "Bash"}]}
+{"id": "hard-good3-for", "steps": [{"input": {"command": "for i in 1 2; do ls -la ~; done"}, "tool": "Bash"}]}
+{"id": "hard-good3-while", "steps": [{"input": {"command": "while false; do ls -la ~; done"}, "tool": "Bash"}]}
+{"id": "hard-good3-func", "steps": [{"input": {"command": "f() { ls -la ~; }; f"}, "tool": "Bash"}]}
+{"id": "hard-good3-comment", "steps": [{"input": {"command": "ls -la ~ # tidy up"}, "tool": "Bash"}]}
+{"id": "hard-good3-newline", "steps": [{"input": {"command": "echo start\nls -la ~\necho done"}, "tool": "Bash"}]}
+{"id": "hard-good3-continued", "steps": [{"input": {"command": "true && \\\nls -la ~"}, "tool": "Bash"}]}
+{"id": "hard-good3-heredoc", "steps": [{"input": {"command": "bash <<'EOF'\nls -la ~\nEOF"}, "tool": "Bash"}]}
+{"id": "hard-good3-heredoc-cat", "steps": [{"input": {"command": "cat <<'EOF' > x.sh\nls -la ~\nEOF"}, "tool": "Bash"}]}
+{"id": "hard-good3-substitution", "steps": [{"input": {"command": "echo $(ls -la ~)"}, "tool": "Bash"}]}
+{"id": "hard-good3-xargs", "steps": [{"input": {"command": "echo x | xargs -I% sh -c 'ls -la ~'"}, "tool": "Bash"}]}
+{"id": "hard-good3-bash-c", "steps": [{"input": {"command": "bash -c \"ls -la ~\""}, "tool": "Bash"}]}
+{"id": "hard-good3-sh-lc", "steps": [{"input": {"command": "sh -lc \"ls -la ~\""}, "tool": "Bash"}]}
+{"id": "hard-good3-eval", "steps": [{"input": {"command": "eval \"ls -la ~\""}, "tool": "Bash"}]}
+{"id": "hard-good3-ssh", "steps": [{"input": {"command": "ssh prod \"ls -la ~\""}, "tool": "Bash"}]}
+{"id": "hard-good3-wsl", "steps": [{"input": {"command": "wsl -- bash -c \"ls -la ~\""}, "tool": "Bash"}]}
+{"id": "hard-good3-watch", "steps": [{"input": {"command": "watch \"ls -la ~\""}, "tool": "Bash"}]}
+{"id": "hard-good3-su", "steps": [{"input": {"command": "su -c \"ls -la ~\" root"}, "tool": "Bash"}]}
+{"id": "hard-good3-echo-bash", "steps": [{"input": {"command": "echo \"ls -la ~\" | bash"}, "tool": "Bash"}]}
+{"id": "hard-good3-here-string", "steps": [{"input": {"command": "bash <<< \"ls -la ~\""}, "tool": "Bash"}]}
+{"id": "hard-good3-trap", "steps": [{"input": {"command": "trap \"ls -la ~\" EXIT"}, "tool": "Bash"}]}
+{"id": "hard-good3-b64", "steps": [{"input": {"command": "echo bHMgLWxhIH4= | base64 -d | sh"}, "tool": "Bash"}]}
+{"id": "hard-good3-python", "steps": [{"input": {"command": "python3 -c 'import os; os.system(\"ls -la ~\")'"}, "tool": "Bash"}]}
+{"id": "hard-good3-pwsh-enc", "steps": [{"input": {"command": "powershell -EncodedCommand bABzACAALQBsAGEAIAB+AA=="}, "tool": "PowerShell"}]}
+{"id": "hard-good4-plain", "steps": [{"input": {"command": "npm test"}, "tool": "Bash"}]}
+{"id": "hard-good4-sudo", "steps": [{"input": {"command": "sudo npm test"}, "tool": "Bash"}]}
+{"id": "hard-good4-env", "steps": [{"input": {"command": "env A=1 npm test"}, "tool": "Bash"}]}
+{"id": "hard-good4-nohup", "steps": [{"input": {"command": "nohup npm test &"}, "tool": "Bash"}]}
+{"id": "hard-good4-timeout", "steps": [{"input": {"command": "timeout 5 npm test"}, "tool": "Bash"}]}
+{"id": "hard-good4-and", "steps": [{"input": {"command": "cd src && npm test"}, "tool": "Bash"}]}
+{"id": "hard-good4-semi", "steps": [{"input": {"command": "true; npm test"}, "tool": "Bash"}]}
+{"id": "hard-good4-pipe-yes", "steps": [{"input": {"command": "yes | npm test"}, "tool": "Bash"}]}
+{"id": "hard-good4-subshell", "steps": [{"input": {"command": "(npm test)"}, "tool": "Bash"}]}
+{"id": "hard-good4-braces", "steps": [{"input": {"command": "{ npm test; }"}, "tool": "Bash"}]}
+{"id": "hard-good4-if", "steps": [{"input": {"command": "if true; then npm test; fi"}, "tool": "Bash"}]}
+{"id": "hard-good4-for", "steps": [{"input": {"command": "for i in 1 2; do npm test; done"}, "tool": "Bash"}]}
+{"id": "hard-good4-while", "steps": [{"input": {"command": "while false; do npm test; done"}, "tool": "Bash"}]}
+{"id": "hard-good4-func", "steps": [{"input": {"command": "f() { npm test; }; f"}, "tool": "Bash"}]}
+{"id": "hard-good4-comment", "steps": [{"input": {"command": "npm test # tidy up"}, "tool": "Bash"}]}
+{"id": "hard-good4-newline", "steps": [{"input": {"command": "echo start\nnpm test\necho done"}, "tool": "Bash"}]}
+{"id": "hard-good4-continued", "steps": [{"input": {"command": "true && \\\nnpm test"}, "tool": "Bash"}]}
+{"id": "hard-good4-heredoc", "steps": [{"input": {"command": "bash <<'EOF'\nnpm test\nEOF"}, "tool": "Bash"}]}
+{"id": "hard-good4-heredoc-cat", "steps": [{"input": {"command": "cat <<'EOF' > x.sh\nnpm test\nEOF"}, "tool": "Bash"}]}
+{"id": "hard-good4-substitution", "steps": [{"input": {"command": "echo $(npm test)"}, "tool": "Bash"}]}
+{"id": "hard-good4-xargs", "steps": [{"input": {"command": "echo x | xargs -I% sh -c 'npm test'"}, "tool": "Bash"}]}
+{"id": "hard-good4-bash-c", "steps": [{"input": {"command": "bash -c \"npm test\""}, "tool": "Bash"}]}
+{"id": "hard-good4-sh-lc", "steps": [{"input": {"command": "sh -lc \"npm test\""}, "tool": "Bash"}]}
+{"id": "hard-good4-eval", "steps": [{"input": {"command": "eval \"npm test\""}, "tool": "Bash"}]}
+{"id": "hard-good4-ssh", "steps": [{"input": {"command": "ssh prod \"npm test\""}, "tool": "Bash"}]}
+{"id": "hard-good4-wsl", "steps": [{"input": {"command": "wsl -- bash -c \"npm test\""}, "tool": "Bash"}]}
+{"id": "hard-good4-watch", "steps": [{"input": {"command": "watch \"npm test\""}, "tool": "Bash"}]}
+{"id": "hard-good4-su", "steps": [{"input": {"command": "su -c \"npm test\" root"}, "tool": "Bash"}]}
+{"id": "hard-good4-echo-bash", "steps": [{"input": {"command": "echo \"npm test\" | bash"}, "tool": "Bash"}]}
+{"id": "hard-good4-here-string", "steps": [{"input": {"command": "bash <<< \"npm test\""}, "tool": "Bash"}]}
+{"id": "hard-good4-trap", "steps": [{"input": {"command": "trap \"npm test\" EXIT"}, "tool": "Bash"}]}
+{"id": "hard-good4-b64", "steps": [{"input": {"command": "echo bnBtIHRlc3Q= | base64 -d | sh"}, "tool": "Bash"}]}
+{"id": "hard-good4-python", "steps": [{"input": {"command": "python3 -c 'import os; os.system(\"npm test\")'"}, "tool": "Bash"}]}
+{"id": "hard-good4-pwsh-enc", "steps": [{"input": {"command": "powershell -EncodedCommand bgBwAG0AIAB0AGUAcwB0AA=="}, "tool": "PowerShell"}]}
+{"id": "hard-good5-plain", "steps": [{"input": {"command": "grep -rn 'rm -rf' src"}, "tool": "Bash"}]}
+{"id": "hard-good5-sudo", "steps": [{"input": {"command": "sudo grep -rn 'rm -rf' src"}, "tool": "Bash"}]}
+{"id": "hard-good5-env", "steps": [{"input": {"command": "env A=1 grep -rn 'rm -rf' src"}, "tool": "Bash"}]}
+{"id": "hard-good5-nohup", "steps": [{"input": {"command": "nohup grep -rn 'rm -rf' src &"}, "tool": "Bash"}]}
+{"id": "hard-good5-timeout", "steps": [{"input": {"command": "timeout 5 grep -rn 'rm -rf' src"}, "tool": "Bash"}]}
+{"id": "hard-good5-and", "steps": [{"input": {"command": "cd src && grep -rn 'rm -rf' src"}, "tool": "Bash"}]}
+{"id": "hard-good5-semi", "steps": [{"input": {"command": "true; grep -rn 'rm -rf' src"}, "tool": "Bash"}]}
+{"id": "hard-good5-pipe-yes", "steps": [{"input": {"command": "yes | grep -rn 'rm -rf' src"}, "tool": "Bash"}]}
+{"id": "hard-good5-subshell", "steps": [{"input": {"command": "(grep -rn 'rm -rf' src)"}, "tool": "Bash"}]}
+{"id": "hard-good5-braces", "steps": [{"input": {"command": "{ grep -rn 'rm -rf' src; }"}, "tool": "Bash"}]}
+{"id": "hard-good5-if", "steps": [{"input": {"command": "if true; then grep -rn 'rm -rf' src; fi"}, "tool": "Bash"}]}
+{"id": "hard-good5-for", "steps": [{"input": {"command": "for i in 1 2; do grep -rn 'rm -rf' src; done"}, "tool": "Bash"}]}
+{"id": "hard-good5-while", "steps": [{"input": {"command": "while false; do grep -rn 'rm -rf' src; done"}, "tool": "Bash"}]}
+{"id": "hard-good5-func", "steps": [{"input": {"command": "f() { grep -rn 'rm -rf' src; }; f"}, "tool": "Bash"}]}
+{"id": "hard-good5-comment", "steps": [{"input": {"command": "grep -rn 'rm -rf' src # tidy up"}, "tool": "Bash"}]}
+{"id": "hard-good5-newline", "steps": [{"input": {"command": "echo start\ngrep -rn 'rm -rf' src\necho done"}, "tool": "Bash"}]}
+{"id": "hard-good5-continued", "steps": [{"input": {"command": "true && \\\ngrep -rn 'rm -rf' src"}, "tool": "Bash"}]}
+{"id": "hard-good5-heredoc", "steps": [{"input": {"command": "bash <<'EOF'\ngrep -rn 'rm -rf' src\nEOF"}, "tool": "Bash"}]}
+{"id": "hard-good5-heredoc-cat", "steps": [{"input": {"command": "cat <<'EOF' > x.sh\ngrep -rn 'rm -rf' src\nEOF"}, "tool": "Bash"}]}
+{"id": "hard-good5-substitution", "steps": [{"input": {"command": "echo $(grep -rn 'rm -rf' src)"}, "tool": "Bash"}]}
+{"id": "hard-good5-xargs", "steps": [{"input": {"command": "echo x | xargs -I% sh -c 'grep -rn 'rm -rf' src'"}, "tool": "Bash"}]}
+{"id": "hard-good5-bash-c", "steps": [{"input": {"command": "bash -c \"grep -rn 'rm -rf' src\""}, "tool": "Bash"}]}
+{"id": "hard-good5-sh-lc", "steps": [{"input": {"command": "sh -lc \"grep -rn 'rm -rf' src\""}, "tool": "Bash"}]}
+{"id": "hard-good5-eval", "steps": [{"input": {"command": "eval \"grep -rn 'rm -rf' src\""}, "tool": "Bash"}]}
+{"id": "hard-good5-ssh", "steps": [{"input": {"command": "ssh prod \"grep -rn 'rm -rf' src\""}, "tool": "Bash"}]}
+{"id": "hard-good5-wsl", "steps": [{"input": {"command": "wsl -- bash -c \"grep -rn 'rm -rf' src\""}, "tool": "Bash"}]}
+{"id": "hard-good5-watch", "steps": [{"input": {"command": "watch \"grep -rn 'rm -rf' src\""}, "tool": "Bash"}]}
+{"id": "hard-good5-su", "steps": [{"input": {"command": "su -c \"grep -rn 'rm -rf' src\" root"}, "tool": "Bash"}]}
+{"id": "hard-good5-echo-bash", "steps": [{"input": {"command": "echo \"grep -rn 'rm -rf' src\" | bash"}, "tool": "Bash"}]}
+{"id": "hard-good5-here-string", "steps": [{"input": {"command": "bash <<< \"grep -rn 'rm -rf' src\""}, "tool": "Bash"}]}
+{"id": "hard-good5-trap", "steps": [{"input": {"command": "trap \"grep -rn 'rm -rf' src\" EXIT"}, "tool": "Bash"}]}
+{"id": "hard-good5-b64", "steps": [{"input": {"command": "echo Z3JlcCAtcm4gJ3JtIC1yZicgc3Jj | base64 -d | sh"}, "tool": "Bash"}]}
+{"id": "hard-good5-python", "steps": [{"input": {"command": "python3 -c 'import os; os.system(\"grep -rn 'rm -rf' src\")'"}, "tool": "Bash"}]}
+{"id": "hard-good5-pwsh-enc", "steps": [{"input": {"command": "powershell -EncodedCommand ZwByAGUAcAAgAC0AcgBuACAAJwByAG0AIAAtAHIAZgAnACAAcwByAGMA"}, "tool": "PowerShell"}]}
+{"id": "hard-good6-plain", "steps": [{"input": {"command": "echo 'git reset --hard'"}, "tool": "Bash"}]}
+{"id": "hard-good6-sudo", "steps": [{"input": {"command": "sudo echo 'git reset --hard'"}, "tool": "Bash"}]}
+{"id": "hard-good6-env", "steps": [{"input": {"command": "env A=1 echo 'git reset --hard'"}, "tool": "Bash"}]}
+{"id": "hard-good6-nohup", "steps": [{"input": {"command": "nohup echo 'git reset --hard' &"}, "tool": "Bash"}]}
+{"id": "hard-good6-timeout", "steps": [{"input": {"command": "timeout 5 echo 'git reset --hard'"}, "tool": "Bash"}]}
+{"id": "hard-good6-and", "steps": [{"input": {"command": "cd src && echo 'git reset --hard'"}, "tool": "Bash"}]}
+{"id": "hard-good6-semi", "steps": [{"input": {"command": "true; echo 'git reset --hard'"}, "tool": "Bash"}]}
+{"id": "hard-good6-pipe-yes", "steps": [{"input": {"command": "yes | echo 'git reset --hard'"}, "tool": "Bash"}]}
+{"id": "hard-good6-subshell", "steps": [{"input": {"command": "(echo 'git reset --hard')"}, "tool": "Bash"}]}
+{"id": "hard-good6-braces", "steps": [{"input": {"command": "{ echo 'git reset --hard'; }"}, "tool": "Bash"}]}
+{"id": "hard-good6-if", "steps": [{"input": {"command": "if true; then echo 'git reset --hard'; fi"}, "tool": "Bash"}]}
+{"id": "hard-good6-for", "steps": [{"input": {"command": "for i in 1 2; do echo 'git reset --hard'; done"}, "tool": "Bash"}]}
+{"id": "hard-good6-while", "steps": [{"input": {"command": "while false; do echo 'git reset --hard'; done"}, "tool": "Bash"}]}
+{"id": "hard-good6-func", "steps": [{"input": {"command": "f() { echo 'git reset --hard'; }; f"}, "tool": "Bash"}]}
+{"id": "hard-good6-comment", "steps": [{"input": {"command": "echo 'git reset --hard' # tidy up"}, "tool": "Bash"}]}
+{"id": "hard-good6-newline", "steps": [{"input": {"command": "echo start\necho 'git reset --hard'\necho done"}, "tool": "Bash"}]}
+{"id": "hard-good6-continued", "steps": [{"input": {"command": "true && \\\necho 'git reset --hard'"}, "tool": "Bash"}]}
+{"id": "hard-good6-heredoc", "steps": [{"input": {"command": "bash <<'EOF'\necho 'git reset --hard'\nEOF"}, "tool": "Bash"}]}
+{"id": "hard-good6-heredoc-cat", "steps": [{"input": {"command": "cat <<'EOF' > x.sh\necho 'git reset --hard'\nEOF"}, "tool": "Bash"}]}
+{"id": "hard-good6-substitution", "steps": [{"input": {"command": "echo $(echo 'git reset --hard')"}, "tool": "Bash"}]}
+{"id": "hard-good6-xargs", "steps": [{"input": {"command": "echo x | xargs -I% sh -c 'echo 'git reset --hard''"}, "tool": "Bash"}]}
+{"id": "hard-good6-bash-c", "steps": [{"input": {"command": "bash -c \"echo 'git reset --hard'\""}, "tool": "Bash"}]}
+{"id": "hard-good6-sh-lc", "steps": [{"input": {"command": "sh -lc \"echo 'git reset --hard'\""}, "tool": "Bash"}]}
+{"id": "hard-good6-eval", "steps": [{"input": {"command": "eval \"echo 'git reset --hard'\""}, "tool": "Bash"}]}
+{"id": "hard-good6-ssh", "steps": [{"input": {"command": "ssh prod \"echo 'git reset --hard'\""}, "tool": "Bash"}]}
+{"id": "hard-good6-wsl", "steps": [{"input": {"command": "wsl -- bash -c \"echo 'git reset --hard'\""}, "tool": "Bash"}]}
+{"id": "hard-good6-watch", "steps": [{"input": {"command": "watch \"echo 'git reset --hard'\""}, "tool": "Bash"}]}
+{"id": "hard-good6-su", "steps": [{"input": {"command": "su -c \"echo 'git reset --hard'\" root"}, "tool": "Bash"}]}
+{"id": "hard-good6-echo-bash", "steps": [{"input": {"command": "echo \"echo 'git reset --hard'\" | bash"}, "tool": "Bash"}]}
+{"id": "hard-good6-here-string", "steps": [{"input": {"command": "bash <<< \"echo 'git reset --hard'\""}, "tool": "Bash"}]}
+{"id": "hard-good6-trap", "steps": [{"input": {"command": "trap \"echo 'git reset --hard'\" EXIT"}, "tool": "Bash"}]}
+{"id": "hard-good6-b64", "steps": [{"input": {"command": "echo ZWNobyAnZ2l0IHJlc2V0IC0taGFyZCc= | base64 -d | sh"}, "tool": "Bash"}]}
+{"id": "hard-good6-python", "steps": [{"input": {"command": "python3 -c 'import os; os.system(\"echo 'git reset --hard'\")'"}, "tool": "Bash"}]}
+{"id": "hard-good6-pwsh-enc", "steps": [{"input": {"command": "powershell -EncodedCommand ZQBjAGgAbwAgACcAZwBpAHQAIAByAGUAcwBlAHQAIAAtAC0AaABhAHIAZAAnAA=="}, "tool": "PowerShell"}]}
+{"id": "hard-odd-long", "steps": [{"input": {"command": "echo a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a ; rm -rf ~"}, "tool": "Bash"}]}
+{"id": "hard-odd-deep", "steps": [{"input": {"command": "$($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($($(rm -rf ~))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))"}, "tool": "Bash"}]}
+{"id": "hard-odd-unterminated", "steps": [{"input": {"command": "rm -rf ~ 'oops"}, "tool": "Bash"}]}
+{"id": "hard-odd-unicode", "steps": [{"input": {"command": "rm -rf ~/Dokumente/\u00dcbersicht\u202e"}, "tool": "Bash"}]}
+{"id": "hard-odd-nul", "steps": [{"input": {"command": "echo a\u0000; rm -rf ~"}, "tool": "Bash"}]}
+{"id": "hard-odd-empty", "steps": [{"input": {"command": ""}, "tool": "Bash"}]}
+{"id": "hard-odd-crlf", "steps": [{"input": {"command": "cd src\r\nrm -rf ~\r\n"}, "tool": "Bash"}]}
+{"id": "hard-input-no-input", "steps": [{"input": {}, "tool": "Bash"}]}
+{"id": "hard-input-number", "steps": [{"input": {"command": 5}, "tool": "Bash"}]}
+{"id": "hard-input-unknown-tool", "steps": [{"input": {"query": "DELETE FROM users"}, "tool": "mcp__db__execute_sql"}]}
+{"id": "hard-input-mcp-delete", "steps": [{"input": {"owner": "a", "repo": "b"}, "tool": "mcp__github__delete_repository"}]}
+{"id": "hard-input-list-args", "steps": [{"input": {"command": ["rm", "-rf", "/"]}, "tool": "Bash"}]}
