@@ -5,6 +5,10 @@
 ### Fixed
 
 * Undo skipped a whole folder when it held a Python virtual environment (`python -m venv .`) or a `CACHEDIR.TAG` file, your own files included, while saying a copy was saved. Now only the installed packages and real cache folders are left out, and the prompt says so.
+* A command that moved a file and then deleted or overwrote it (`mv a b && rm b`) saved no copy of the file.
+* `popd`, `cd -` and `$OLDPWD` were not followed, so undo could look in the wrong folder, say a copy was saved and miss the file.
+* `git checkout -f`, `git switch -f`, `git checkout <commit> -- <path>`, `git restore --source` and `git read-tree --reset` now save untracked files too, since they can write over them.
+* `roguestop undo`: a full disk no longer leaves half a file behind; replacing many files is no longer cut off by the hook's one-second limit; very long names can be replaced; and it no longer says every file is unchanged when one couldn't be restored.
 
 ## 0.5.0
 

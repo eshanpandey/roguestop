@@ -767,11 +767,30 @@ def judge_find(sh: "Shell", env: Env, field: str, roots: list[str]) -> None:
 @handler("cd", "pushd", "chdir", "set-location")
 def cd(sh: "Shell", name: str, args: list[str], env: Env, stdin: str) -> str:
     ops = options(args)[1]
-    target = ops[0] if ops else (sh.paths.home if "-" not in args else UQ)
     if not env.cwds:
         env.cwds = [sh.paths.cwd]
+    here = list(env.cwds)
+    if name == "pushd" and not ops:                     # swaps with the folder pushed last
+        if env.stack:
+            env.cwds, env.stack[-1], env.old = env.stack[-1], here, here
+        return ""
+    if name != "pushd" and "-" in args:                 # back to where the last `cd` came from
+        env.cwds, env.old = env.old or [None], here
+        return ""
+    target = ops[0] if ops else sh.paths.home
     env.cwds = [None if target[:1] in UNKNOWN else sh.paths.resolve(plain(target), c) for c in env.cwds] if target else env.cwds
     env.cwds = list(dict.fromkeys(env.cwds))
+    env.old = here
+    if name == "pushd":
+        env.stack = env.stack + [here]
+    return ""
+
+
+@handler("popd", "pop-location")
+def popd(sh: "Shell", name: str, args: list[str], env: Env, stdin: str) -> str:
+    if env.stack and not args:      # with nothing pushed, popd fails and the folder stays
+        env.old, env.cwds = list(env.cwds), env.stack[-1]
+        env.stack = env.stack[:-1]
     return ""
 
 

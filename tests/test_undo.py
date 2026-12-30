@@ -265,7 +265,7 @@ def internals(work: Path) -> dict[str, object]:
     ("git checkout -- src", [("checkout", "-q", "--", "src")], 1),
     ("git checkout src/app.py", [("checkout", "-q", "src/app.py")], 1),
     ("git restore .", [("restore", ".")], 2),
-    ("git switch -f main", [("switch", "-q", "-f", "main")], 2),
+    ("git switch -f main", [("switch", "-q", "-f", "main")], 3),     # untracked files too: -f writes over them
     ("git clean -fd", [("clean", "-fdq")], 1),
     ("git clean -fdx", [("clean", "-fdxq")], 2),
 ])
@@ -658,3 +658,104 @@ def test_restoring_the_oldest_of_a_full_store_does_not_prune_it(tmp_path, person
     assert (tmp_path / "gone0.txt").read_text() == "saved 0"
     assert (tmp_path / "changed0.txt").read_text() == "saved 0"
     assert not (store.folder() / ids[0] / store.RESTORING).exists()
+
+
+# -- found by trying to break it before 0.5.1 -------------------------------------
+@pytest.mark.parametrize("command", [
+    "pushd src && rm s.py && popd && rm a.txt",
+    "cd src && rm s.py; cd - && rm a.txt",
+    "cd src; rm s.py; rm $OLDPWD/a.txt",
+    "pushd src; pushd; rm a.txt",
+])
+def test_a_folder_left_again_is_followed(tmp_path, command):
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "s.py").write_text("s")
+    (tmp_path / "a.txt").write_text("a")
+    undo = judge(command, tmp_path).undo
+    manifest = json.loads((store.folder() / undo["id"] / "manifest.json").read_text())
+    assert str(tmp_path.resolve() / "a.txt") in [e["p"] for e in manifest["entries"]]
+
+
+@pytest.mark.parametrize("command, saved", [
+    ("mv a.txt b.txt && rm b.txt", ["a.txt"]),
+    ("mv a.txt x && mv x y && rm y", ["a.txt"]),
+    ("mv src x && rm -rf x", ["src/s.py"]),
+    ("mv src x && rm x/s.py", ["src/s.py"]),
+    ("mkdir n && mv a.txt n/ && rm -rf n", ["a.txt"]),
+    ("mv a.txt x && rm x*", ["a.txt"]),
+    ("mv a.txt x; echo z > x", ["a.txt"]),
+])
+def test_moved_and_then_deleted(tmp_path, command, saved):
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "s.py").write_text("s")
+    (tmp_path / "a.txt").write_text("a")
+    undo = judge(command, tmp_path).undo
+    manifest = json.loads((store.folder() / undo["id"] / "manifest.json").read_text())
+    assert [Path(e["p"]).relative_to(tmp_path.resolve()).as_posix() for e in manifest["entries"] if e["t"] == "f"] == saved
+
+
+@pytest.mark.parametrize("command", [
+    "git checkout -f other", "git switch -f other", "git checkout other -- new.txt",
+    "git restore --source=other new.txt", "git read-tree -u --reset other",
+])
+def test_an_untracked_file_that_git_writes_over(repo, person, command):
+    git(repo, "stash", "-q", "-u")
+    git(repo, "checkout", "-q", "-b", "other")
+    (repo / "new.txt").write_text("theirs")
+    git(repo, "add", "new.txt")
+    git(repo, "commit", "-qm", "two")
+    git(repo, "checkout", "-q", "main")
+    (repo / "new.txt").write_text("mine")
+    undo = judge(command, repo).undo
+    git(repo, *command.split()[1:])
+    assert (repo / "new.txt").read_text() == "theirs"
+    person.append("overwrite")
+    restore.run(undo["id"])
+    assert (repo / "new.txt").read_text() == "mine"
+
+
+def test_a_folder_in_the_way_is_not_called_unchanged(tmp_path, person, capsys):
+    (tmp_path / "a").write_text("1")
+    undo = judge("rm a", tmp_path).undo
+    (tmp_path / "a").unlink()
+    (tmp_path / "a").mkdir()
+    assert restore.run(undo["id"]) == 1
+    assert "unchanged" not in capsys.readouterr().out
+
+
+def test_a_failed_write_leaves_no_half_file(tmp_path, person, monkeypatch, capsys):
+    (tmp_path / "a").write_bytes(b"gone")
+    (tmp_path / "b").write_bytes(b"old")
+    undo = judge("rm a b", tmp_path).undo
+    (tmp_path / "a").unlink()
+    (tmp_path / "b").write_bytes(b"newer")
+
+    def full(*args, **kwargs):
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(restore.os, "utime", full)      # fails after the contents are written
+    person.append("yes")
+    assert restore.run(undo["id"]) == 1
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["b"]
+    assert (tmp_path / "b").read_bytes() == b"newer"
+
+
+def test_replacing_does_not_stop_at_the_hooks_time_limit(tmp_path, person, monkeypatch):
+    (tmp_path / "a").write_text("old")
+    undo = judge("rm a", tmp_path).undo
+    (tmp_path / "a").write_text("new")
+    monkeypatch.setattr(store, "MAX_SECONDS", 0.0)      # what a slow disk does to a large restore
+    person.append("overwrite")
+    assert restore.run(undo["id"]) == 0
+    assert (tmp_path / "a").read_text() == "old"
+
+
+def test_a_very_long_name_can_be_replaced(tmp_path, person):
+    name = "n" * 250
+    path = store.long_path(str(tmp_path / name))
+    Path(path).write_text("old")
+    undo = judge(f"rm {name}", tmp_path).undo
+    Path(path).write_text("new")
+    person.append("overwrite")
+    assert restore.run(undo["id"]) == 0
+    assert Path(path).read_text() == "old"
