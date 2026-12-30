@@ -299,20 +299,29 @@ def _undo_line(verdict: Verdict, said: list[Said], command: str) -> str:
     status, files = info.get("status"), int(info.get("files") or 0)
     why = "; ".join(info.get("why") or [])
     why = _name(why) if why else ""             # it holds folder names, which could say anything
+    left = _left_out(info)
     count = f"{files} file{'' if files == 1 else 's'}"
     if status == "partial":
-        return f"Only some of this can be undone: a copy of {count} is saved ({why})."
+        return f"Only some of this can be undone: a copy of {count} is saved ({why}).{left}"
     if status == "saved" and files:
         if said[0].short:
-            return f"A copy of {count} is saved, but it may not bring back everything."
-        if why:
-            return f"Only some of this can be undone: a copy of {count} is saved, leaving out {why}."
+            return f"A copy of {count} is saved, but it may not bring back everything.{left}"
+        if why or left:
+            out = f", leaving out {why}" if why else ""
+            return f"Only some of this can be undone: a copy of {count} is saved{out}.{left}"
         whole = (all(s.files and not s.short for s in said)
                  and (not command or bool(re.match(_UNDOABLE, command) and not re.search(r"[;&|<>\n$`(){}]", command))))
         return f"{'You can undo this: a' if whole else 'A'} copy of {count} is saved."
     if why:
-        return f"This could not be copied first ({why}), so you may not get it back."
-    return said[0].lost
+        return f"This could not be copied first ({why}), so you may not get it back.{left}"
+    return f"No copy was saved.{left}" if left else said[0].lost
+
+
+def _left_out(info: dict) -> str:
+    from .undo import not_copied
+
+    skipped = not_copied(info.get("skipped") or [], _name)
+    return f" Not copied: {skipped}." if skipped else ""
 
 
 def reason(verdict: Verdict, call: ToolCall | None = None) -> str:
@@ -357,7 +366,8 @@ def reason(verdict: Verdict, call: ToolCall | None = None) -> str:
             lines.append(first.lost)
         # A copy made for something else in the command (a log it writes to) takes nothing back here.
         if info.get("status") in ("saved", "partial") and (files := int(info.get("files") or 0)):
-            lines.append(f"A copy of {files} file{'' if files == 1 else 's'} is saved, but it may not undo all of this.")
+            lines.append(f"A copy of {files} file{'' if files == 1 else 's'} is saved, but it may not undo all of this."
+                             f"{_left_out(info)}")
     lines += also
     lines.append(first.choose)
 

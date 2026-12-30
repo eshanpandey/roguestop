@@ -37,6 +37,7 @@ class Plan:
     git: list[GitJob] = field(default_factory=list)
     unknown: bool = False       # something it changes is only known when it runs
     cut: bool = False           # more files than are looked at
+    skipped: set[tuple[str, str]] = field(default_factory=set)   # (what it is, folder name), not looked at
 
     def __bool__(self) -> bool:
         return bool(self.paths or self.git or self.unknown or self.cut)
@@ -112,8 +113,11 @@ def _find(out: Plan, paths: Paths, roots: list[str], names: list[str], cwd: str 
                         return
                     if all(fnmatch.fnmatch(e.name, n) for n in names):
                         _add(out, paths, e.path)
-                    elif e.is_dir(follow_symlinks=False) and e.name != "node_modules":
-                        queue.append(e.path)
+                    elif e.is_dir(follow_symlinks=False):
+                        if e.name == "node_modules":      # too big to search; what it loses there is not copied
+                            out.skipped.add(("packages", e.name))
+                        else:
+                            queue.append(e.path)
         except OSError:
             continue
 
@@ -122,6 +126,8 @@ def _add(out: Plan, paths: Paths, path: str, follow: bool = False) -> None:
     """Scratch files in a temp folder outside the project are not worth the room."""
     spelled = path.replace("\\", "/")
     if paths.temp(spelled) and not paths.in_workspace(spelled):
+        if os.path.lexists(path) and (os.path.isfile(path) or os.path.isdir(path)):
+            out.skipped.add(("temp", ""))
         return
     out.add(path, follow)
 
