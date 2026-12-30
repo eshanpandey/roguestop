@@ -120,7 +120,7 @@ def main() -> int:
             for path in sorted(folder.rglob("roguestop*")):
                 print(f"installed {path.relative_to(folder)}  mode {path.stat().st_mode & 0o777:o}")
                 if sys.platform == "darwin" and path.parent.name == "macos":
-                    for command in (["xattr", "-l"], ["codesign", "-dv"], ["lipo", "-archs"]):
+                    for command in (["xattr", "-l"], ["codesign", "-dv", "--arch", "arm64"], ["lipo", "-archs"]):
                         done = subprocess.run([*command, str(path)], capture_output=True, text=True)
                         print(f"  {' '.join(command)}: {(done.stdout + done.stderr).strip() or 'nothing'}")
 

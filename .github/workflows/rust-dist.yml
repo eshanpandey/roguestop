@@ -53,7 +53,11 @@ jobs:
             cargo build --release --target "$t" --manifest-path "$CRATE/Cargo.toml" --target-dir target
           done
           case "${{ matrix.name }}" in
-            macos) lipo -create target/*-apple-darwin/release/roguestop -output out/roguestop ;;
+            macos)
+              lipo -create target/*-apple-darwin/release/roguestop -output out/roguestop
+              # Free ad-hoc signature on both halves; Apple silicon refuses to run a program without one.
+              codesign --force --sign - out/roguestop
+              codesign -dv --arch arm64 out/roguestop ;;
             windows-x64) cp target/${{ matrix.targets }}/release/roguestop.exe out/ ;;
             *) cp target/${{ matrix.targets }}/release/roguestop out/ ;;
           esac
