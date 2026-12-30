@@ -51,3 +51,26 @@ it with the real analysis and keeps `tests/self_protect.rs` passing.
 - Remove your rules from `rules::UNPORTED`.
 - `cargo test && cargo clippy --all-targets` in `rust/`.
 - Dependencies may be added to `Cargo.toml` (pure Rust only).
+
+## Where the command reader stands (30 Dec, W1-W4 and parts of W5b, W6)
+
+Written and compiling; the crate's own tests pass. **Not yet compared with 0.5.1**, so treat every answer as
+unproven, and keep `destructive_command` in `rules::UNPORTED`.
+
+Done: Bash and PowerShell readers, the interpreter, paths, program rules, git, Python snippets (`shell/python.rs`,
+read with `ruff_python_parser`), other languages (`shell/code.rs`), `embedded.rs`, `precious.rs`, the text
+patterns used when a command can't be parsed (`rules/shell_text.rs`), database tools, `Context::shell`.
+
+Next, in order:
+
+1. Write `bench/compare_answers.py`: a pytest plugin that wraps `roguestop.shell.analyse` and the
+   `destructive_command` rule while the Python tests run, sends each call to `examples/compare.rs` (written, builds)
+   while the files on disk are the same, and lists every difference. Then the same for changed copies of those commands.
+2. Run the parity suite once its branch is pushed.
+3. Time long commands. A pattern that gives up must ask, never let the call through.
+4. Join `undo::covers` to the copies in PR 60. It answers "no copy" for now, so every in-project question still
+   comes. It also has to silence "Deletes a folder with uncommitted changes", which carries no path yet.
+5. Fold the word checks in `rules/self_protect.rs` into the real analysis, then list the differences from 0.5.1 here.
+
+Not started: file tools in `destructive_command` (W6), what a send carries (`send_rules`, `code_sends`, W5a),
+unpacked archives (`_overwriting`, W8).

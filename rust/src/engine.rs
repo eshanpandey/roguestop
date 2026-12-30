@@ -53,7 +53,7 @@ impl Engine {
         let _lock = self.store.as_ref().and_then(|s| s.lock(&call.session_id));
         let before = self.load(call);
         let mut state = before.clone();
-        let ctx = Context { call, policy: &self.policy, state: &before };
+        let ctx = Context::new(call, &self.policy, &before);
         let mut findings = vec![];
         let mut problems = vec![];
         for (rule_id, rule) in rules::REGISTRY {
