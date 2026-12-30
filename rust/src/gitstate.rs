@@ -181,7 +181,7 @@ pub fn lost(folder: &str, specs: &[&str], staged: bool, untracked: bool, own: &[
     Some(out)
 }
 
-fn toplevel(folder: &str) -> String {
+pub fn toplevel(folder: &str) -> String {
     match git(folder, &["rev-parse", "--show-toplevel"]) {
         Some((0, out)) => out.trim().to_string(),
         _ => folder.to_string(),

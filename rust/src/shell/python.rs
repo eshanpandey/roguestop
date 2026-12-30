@@ -775,7 +775,7 @@ impl Python<'_> {
             "tempfile.mkdtemp" | "tempfile.TemporaryDirectory" | "tempfile.NamedTemporaryFile" | "tempfile.mkstemp" => Value::str(format!("/tmp/tmp{US}")),
             "base64.b64decode" | "base64.standard_b64decode" | "base64.urlsafe_b64decode" | "base64.b32decode" | "base64.b16decode"
             | "bytes.fromhex" | "binascii.unhexlify" => {
-                let given = Some(&text).filter(|_| matches!(first[0], Str(_) | Bytes(_)));
+                let given = matches!(first[0], Str(_) | Bytes(_)).then_some(&text);
                 let decoded = given.and_then(|t| match name {
                     "base64.b32decode" => base32(t).filter(|_| t.len() % 8 == 0),
                     "base64.b16decode" => unhex(t).filter(|_| !t.contains(|c: char| c.is_ascii_lowercase())),

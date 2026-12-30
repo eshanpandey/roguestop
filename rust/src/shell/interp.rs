@@ -12,6 +12,7 @@ use super::paths::{basename, dirname, fnmatch, join, real, relpath, Paths};
 use super::secrets::is_secret;
 use super::tables::COMMAND_VARS;
 use super::{downloads, programs};
+use crate::copies::saved::Saved;
 use crate::gitstate;
 use crate::home::env_set;
 use crate::models::Severity;
@@ -207,6 +208,8 @@ pub struct Shell {
     pub ran: usize,
     /// Following a script that was already there.
     pub from_disk: bool,
+    /// Nothing in the command could point git at another folder than the one it is run in.
+    pub git_here: bool,
     /// Files holding only the agent's changes (overwrite.rs).
     pub own: Vec<(String, String)>,
     /// path -> digest of what the agent left there
@@ -226,10 +229,13 @@ pub struct Shell {
     pub acts: bool,
     /// Deletes and overwrites seen, with the folders they could start from.
     pub changes: Vec<(Change, Vec<Folder>)>,
+    /// The latest copy of the project (copies/), read only if a delete inside it would raise a question.
+    pub saved: Saved,
 }
 
 impl Shell {
     pub fn new(paths: Paths, downloads: &[String]) -> Shell {
+        let saved = Saved::new(&paths.cwd);
         Shell {
             paths,
             hits: vec![],
@@ -242,6 +248,7 @@ impl Shell {
             listed: HashSet::new(),
             ran: 0,
             from_disk: false,
+            git_here: false,
             own: vec![],
             written: HashMap::new(),
             tested: None,
@@ -252,6 +259,7 @@ impl Shell {
             created: vec![],
             acts: false,
             changes: vec![],
+            saved,
         }
     }
 

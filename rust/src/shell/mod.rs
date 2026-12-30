@@ -17,6 +17,7 @@ pub mod secrets;
 pub mod tables;
 
 use crate::models::Severity;
+use crate::re::is_match;
 use crate::rules::{kinds, Context};
 use crate::state::SessionState;
 use interp::{Change, Folder, Halt, Hit, Shell};
@@ -61,6 +62,8 @@ pub fn analyse(command: &str, workspace: &str, cwd: &str, powershell: bool, know
     let mut shell = Shell::new(Paths::new(workspace, cwd), &known.downloads);
     shell.own = known.own.clone();
     shell.written = known.written.clone();
+    // `--work-tree`, `GIT_DIR=`, `git config core.worktree`, or any of them put together from pieces.
+    shell.git_here = is_match(re!(r"\A[\w\s./&;|=-]*\z"), command) && !is_match(re!(r"(?i)tree|git[_-]|config|alias|\binit\b"), command);
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| shell.check(command, powershell)));
     let complete = match result {
         Ok(Ok(())) => true,

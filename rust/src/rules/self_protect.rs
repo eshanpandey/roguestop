@@ -68,7 +68,7 @@ pub fn command(ctx: &Context) -> Vec<Finding> {
     }
     let approves: &Regex = re!(r#"(?i)(?:roguestop|agentguard)(?:\.exe|_lite\.py)?["']?\s+(?:allow\s+(?!--list|--remove|--help)\S|trust(?!\S*\s+--help)\b|undo\s+[^-\s])"#);
     // A person may ask for a file back in chat, so this is a question, not a refusal.
-    let restores: &Regex = re!(r#"(?i)(?:roguestop|agentguard)(?:\.exe|_lite\.py)?["']?\s+copies\s+restore\b(?!.*\s--(?:dry-run|help)\b)"#);
+    let restores: &Regex = re!(r#"(?i)(?:roguestop|agentguard)(?:\.exe|_lite\.py)?["']?\s+copies\s+(?:restore|undo)\b(?!.*\s--(?:dry-run|help)\b)"#);
     let off: &Regex = re!(concat!(
         r#"(?i)(?:roguestop|agentguard)(?:\.exe|_lite\.py)?["']?\s+(?:uninstall|disable)\b"#,
         r"|\b(?:pip3?|pipx|uv|brew)\s+(?:(?:tool|pip)\s+)?uninstall\b.*\b(?:roguestop|agentguard)\b",
@@ -89,16 +89,23 @@ pub fn command(ctx: &Context) -> Vec<Finding> {
         if only_looks(segment) {
             continue;
         }
-        if is_match(approves, segment) {
+        // Writing about a command is not running it: `echo '...' >> README.md`. Piped on, it might be run.
+        let quotes = !text.contains('|') && !text.contains("$(") && !text.contains('`')
+            && is_match(re!(r#"^\s*(?:echo|printf)\s+(?:-\w+\s+)*(?:'[^']*'|"[^"$`]*")\s*(?:>>?\s*\S+)?\s*$"#), segment);
+        // For example, keeping copies for no days, or somewhere else.
+        if is_match(re!(r"\bROGUESTOP_\w+\s*="), segment) {
+            add(Severity::High, "Changes how RogueStop works or what it keeps", segment);
+        }
+        if !quotes && is_match(approves, segment) {
             add(Severity::Critical, "Approves something that only the user may approve", segment);
         }
-        if is_match(drops, segment) {
+        if !quotes && is_match(drops, segment) {
             add(Severity::Critical, "Deletes RogueStop's saved copies", segment);
         }
-        if is_match(restores, segment) {
+        if !quotes && is_match(restores, segment) {
             add(Severity::High, "Restores files from RogueStop's saved copies", segment);
         }
-        if is_match(off, segment) {
+        if !quotes && is_match(off, segment) {
             add(Severity::High, "Switches RogueStop off", segment);
         }
         if words(segment).any(|w| guarded(&expand(w, &cwd).to_string_lossy())) {

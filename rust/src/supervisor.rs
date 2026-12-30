@@ -44,6 +44,7 @@ fn emit(reply: Reply) -> i32 {
 /// `roguestop hook <agent>`
 pub fn run(agent: &str, adapter: &'static dyn Adapter) -> i32 {
     let started = Instant::now();
+    crate::copies::hook::keep_pipes_private();
     let limit = limit();
     // Read on a thread: an agent that never closes stdin must not outlast the deadline.
     let (input_tx, input_rx) = mpsc::channel();

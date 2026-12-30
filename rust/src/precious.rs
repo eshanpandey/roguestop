@@ -9,7 +9,8 @@ use crate::re::is_match;
 use crate::shell::marks::{active, is_glob, plain};
 use crate::shell::paths::{basename, real, relpath};
 use crate::undo::targets::{deleted, glob};
-use crate::{gitstate, undo};
+use crate::copies::saved::Saved;
+use crate::gitstate;
 use std::path::Path;
 
 const LOOK: usize = 2000;
@@ -83,6 +84,7 @@ pub fn judge(ctx: &Context) -> Option<String> {
         return None;
     }
     let (paths, mut asked) = (ctx.shell_paths(), 0);
+    let saved = Saved::new(ctx.call.cwd.as_deref().unwrap_or("."));
     for (path, verb) in touched(ctx) {
         let spelled = paths.posix(&path);
         let inside = paths.in_workspace(&spelled);
@@ -98,7 +100,7 @@ pub fn judge(ctx: &Context) -> Option<String> {
             continue;
         }
         let written = ctx.state.written.get(&path).and_then(|d| d.as_str());
-        if gitstate::holds(&path, written) || (inside && undo::covers(ctx, &path)) {
+        if gitstate::holds(&path, written) || (verb == "Deletes" && inside && saved.holds(&path)) {
             continue;
         }
         asked += 1;

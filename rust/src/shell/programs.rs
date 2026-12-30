@@ -8,7 +8,7 @@ use super::git::run_git;
 use super::interp::{assignment, is_digits, is_name, only_unknown, Change, Env, Folder, Remote, Res, Shell, TEMP_VARS};
 use super::marks::{is_glob, is_unknown, plain, show, starts_unknown, unknown, COMMA, KEY, TOKEN, UN, UQ, US, UU};
 use super::parser::ansi_c;
-use super::paths::{fnmatch, real, relpath};
+use super::paths::{fnmatch, join, real, relpath};
 use super::powershell::BLOCK;
 use super::secrets::{carried, prints_credential, read_names};
 use super::tables::{command_option, is_python, wrapper, DATA, FILTERS, GIT_READ_ONLY, HIDDEN_NAMES, OTHER_CODE, POWERSHELLS, READ_ONLY, RULES, SHELLS, SQL_CLIENTS};
@@ -432,6 +432,10 @@ fn uncommitted_below(sh: &mut Shell, env: &Env, field: &str) -> bool {
         let found = sh.ask_git(format!("lost\0{folder}\0.\0false\0false"), || gitstate::lost(&folder, &["."], false, false, &own));
         sh.own = own;
         if let Some(found) = found.filter(|f| !f.is_empty()) {
+            let top = gitstate::toplevel(&folder); // git names the files from there
+            if found.iter().all(|f| sh.saved.holds(&join(&top, f))) {
+                continue; // a finished copy has every one of them as it is now
+            }
             sh.found(High, format!("Deletes a folder with uncommitted changes in {}", some_of(&found)), false, true);
             return true;
         }
@@ -1411,8 +1415,11 @@ fn run_powershell(sh: &mut Shell, args: &[String], env: &Env, stdin: &str) -> Re
         let low = a.to_lowercase();
         if is_match(re!(r"^-e(?:nc?|ncodedcommand|c)?\z"), &low) && i + 1 < args.len() {
             let Some(bytes) = Some(plain(&args[i + 1])).filter(|t| t.is_ascii()).and_then(|t| base64(&t)) else { return uq() };
-            let units = bytes.chunks_exact(2).map(|b| u16::from_le_bytes([b[0], b[1]]));
-            let text: String = char::decode_utf16(units).map(|c| c.unwrap_or('\u{fffd}')).collect();
+            let units = bytes.as_chunks::<2>().0.iter().map(|b| u16::from_le_bytes(*b));
+            let mut text: String = char::decode_utf16(units).map(|c| c.unwrap_or('\u{fffd}')).collect();
+            if bytes.len() % 2 == 1 {
+                text.push('\u{fffd}');
+            }
             return sh.text_in(&text, &mut env.clone(), "", false, true);
         }
         if matches!(low.as_str(), "-c" | "-command" | "/c" | "-com") {

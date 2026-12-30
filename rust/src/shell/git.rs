@@ -282,13 +282,23 @@ fn clean(sh: &mut Shell, args: &[String], env: &mut Env, _: &str) -> Res<()> {
     if opts.iter().any(|a| short(clean_letters(a), &['f']) || is(a, &["--force"])) {
         if sh.from_disk {
             clean_in_script(sh, args, env, &opts, &ops);
-        } else {
+        } else if !(ops.is_empty() && !env.is_remote() && clean_is_copied(sh, env)) {
             sh.hit(High, "Deletes untracked files (git clean -f)");
         }
     } else if ops.iter().any(|a| a.starts_with(UU)) {
         sh.guess(High, "Deletes untracked files (git clean with run-time options)");
     }
     Ok(())
+}
+
+/// Does a finished copy have all that is here now? All of it, not only what git calls untracked at this
+/// moment: `git rm --cached` earlier on the line would change that.
+fn clean_is_copied(sh: &Shell, env: &Env) -> bool {
+    sh.git_here && env.cwds.iter().all(|cwd| {
+        let Some(folder) = cwd.as_deref().filter(|c| !unknown(c) && sh.paths.in_workspace(c)).map(real) else { return false };
+        // The repository's own settings can name another work tree too.
+        Path::new(&folder).starts_with(crate::home::real(Path::new(&gitstate::toplevel(&folder)))) && sh.saved.holds_all_in(&folder)
+    })
 }
 
 /// A script is often run for something else, so stop only if this clean would delete something now.

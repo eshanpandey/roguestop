@@ -17,10 +17,7 @@ pub fn base64(text: &str) -> Option<Vec<u8>> {
             b'+' => 62,
             b'/' => 63,
             b'=' => {
-                pads += 1;
-                if have >= 2 && have + pads >= 4 {
-                    return Some(out);
-                }
+                pads += 1; // in the middle of the text it is skipped too
                 continue;
             }
             _ => continue,
@@ -32,7 +29,7 @@ pub fn base64(text: &str) -> Option<Vec<u8>> {
         }
         have = (have + 1) % 4;
     }
-    (have == 0).then_some(out)
+    (have == 0 || (have >= 2 && have + pads >= 4)).then_some(out)
 }
 
 /// The same, for text whose padding may have been left off.
@@ -207,4 +204,21 @@ pub fn glob_regex(glob: &str) -> String {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::base64;
+
+    /// The answers of Python 3.13's `b64decode`, which 0.5.1 uses.
+    #[test]
+    fn base64_reads_what_python_reads() {
+        let known: [(&str, Option<&[u8]>); 10] = [
+            ("QUI=", Some(b"AB")), ("QUI", None), ("QUI=QUJD", None), ("QQ==QUJD", None), ("QUI=Q", Some(b"AB\x10")),
+            ("QUI=QQ", None), ("Q=UI", None), ("QQ=QQ", Some(b"A\x04\x10")), ("QUJD==QUJD", Some(b"ABCABC")), ("QQ=I=", Some(b"A\x02")),
+        ];
+        for (text, bytes) in known {
+            assert_eq!(base64(text).as_deref(), bytes, "{text}");
+        }
+    }
 }

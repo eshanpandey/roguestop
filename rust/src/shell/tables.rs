@@ -174,7 +174,7 @@ const fn rule(names: &'static str, args: &'static str, severity: Severity, messa
 }
 
 /// (program, arguments, severity, message). Arguments are matched as " arg1 arg2 ..." after quotes are resolved.
-pub static RULES: [Rule; 110] = [
+pub static RULES: [Rule; 112] = [
     // disks and the machine
     rule(r"mkfs(\..+)?|mke2fs|newfs(_.+)?", r"\S", Critical, "Formats a disk"),
     rule(r"mkswap", r" /dev/", Critical, "Formats a disk"),
@@ -291,6 +291,8 @@ pub static RULES: [Rule; 110] = [
     // Only a person may decide what it lets through: see allow.py and policy.py. Listing and removing stay fine.
     rule(r"roguestop|agentguard|roguestop_lite\.py", r"^ (allow (?!--list|--remove)\S|trust\b|undo [^-\s])", Critical, "Approves something that only the user may approve"),
     rule(r"\S+", r"[ /](roguestop|agentguard)\S* (allow (?!--list|--remove)\S|trust\b|undo [^-\s])", Critical, "Approves something that only the user may approve"),
+    rule(r"roguestop|agentguard", r"^ copies delete\b", Critical, "Deletes RogueStop's saved copies"),
+    rule(r"roguestop|agentguard", r"^ copies (restore|undo)\b(?!.* --(dry-run|help)\b)", High, "Restores files from RogueStop's saved copies"),
     rule(r"pip3?|pipx|uv|brew", r" (tool |pip )?uninstall\b.* (roguestop|agentguard)\b", High, "Switches RogueStop off"),
     rule(r"claude", r" plugin (uninstall|disable|remove)\b.*(roguestop|agent-?guard)", High, "Switches RogueStop off"),
 ];

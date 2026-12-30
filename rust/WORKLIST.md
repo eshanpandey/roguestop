@@ -54,23 +54,24 @@ it with the real analysis and keeps `tests/self_protect.rs` passing.
 
 ## Where the command reader stands (30 Dec, W1-W4 and parts of W5b, W6)
 
-Written and compiling; the crate's own tests pass. **Not yet compared with 0.5.1**, so treat every answer as
-unproven, and keep `destructive_command` in `rules::UNPORTED`.
+Compared with 0.5.1 on Linux (30 Dec); not on Windows or macOS yet. `bench/answers/run.sh` says how to repeat it.
 
-Done: Bash and PowerShell readers, the interpreter, paths, program rules, git, Python snippets (`shell/python.rs`,
-read with `ruff_python_parser`), other languages (`shell/code.rs`), `embedded.rs`, `precious.rs`, the text
-patterns used when a command can't be parsed (`rules/shell_text.rs`), database tools, `Context::shell`.
+| Compared | Result |
+|---|---|
+| 3,076 answers and 2,845 analyses while the Python tests run | 7 answers differ, all where a test swaps part of the Python code for a fake (a Mac's disk, a git that fails), which the Rust program can't see |
+| 127,501 altered commands (`fuzz.py`) | none differ |
+| 3,602 parity cases | no delete or overwrite in a shell command is let through, except folders a finished copy holds |
+| 100,000-character commands | 1.8 s at most on Linux; a pattern that gives up asks |
 
-Next, in order:
+Differences meant to be there:
 
-1. Write `bench/compare_answers.py`: a pytest plugin that wraps `roguestop.shell.analyse` and the
-   `destructive_command` rule while the Python tests run, sends each call to `examples/compare.rs` (written, builds)
-   while the files on disk are the same, and lists every difference. Then the same for changed copies of those commands.
-2. Run the parity suite once its branch is pushed.
-3. Time long commands. A pattern that gives up must ask, never let the call through.
-4. Join `undo::covers` to the copies in PR 60. It answers "no copy" for now, so every in-project question still
-   comes. It also has to silence "Deletes a folder with uncommitted changes", which carries no path yet.
-5. Fold the word checks in `rules/self_protect.rs` into the real analysis, then list the differences from 0.5.1 here.
+- A delete inside the project is not questioned when the latest finished copy (`copies/saved.rs`) holds every file as
+  it is now: `rm`, `git clean`, a folder with uncommitted changes, a data file. Not for the project folder itself,
+  overwrites, deletes in git's history, or a `git clean` that could be pointed at another folder.
+- A mistake inside the reader asks. 0.5.1 falls back to its text patterns alone.
+- A pattern that takes too long asks. 0.5.1 keeps trying until the hook's time is up.
+- RogueStop's own copies are protected (`rules/self_protect.rs`, and by name in `shell/tables.rs`).
 
-Not started: file tools in `destructive_command` (W6), what a send carries (`send_rules`, `code_sends`, W5a),
-unpacked archives (`_overwriting`, W8).
+Not started: file tools and MCP tools in `destructive_command` (W6: `overwrite.py`, `big_deletes.py`; 40 parity cases
+are let through for this), what a send carries (`send_rules`, `code_sends`, W5a), unpacked archives (`_overwriting`,
+W8). So `destructive_command` stays in `rules::UNPORTED`.
