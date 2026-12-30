@@ -14,6 +14,7 @@ from typing import Any
 from ..audit import AuditLog
 from ..models import ToolCall
 from ..report import describe_args
+from . import not_copied
 from .store import MAX_BYTES, RESTORING, folder, long_path, prune, snapshots, take
 from .targets import Plan
 
@@ -52,7 +53,7 @@ def _list(command: str) -> int:
             continue
         m = loaded[0]
         print(f"{row['id']}  {_age(time.time() - row['at']):>11}  {m.get('files', 0)} files"
-              + ("  PARTLY saved" if m.get("partial") else ""))
+              + ("  PARTLY saved" if m.get("partial") or m.get("skipped") else ""))
         print(f"          {describe_args(m.get('args'), 150)}\n          in {_text(str(m.get('cwd')))}")
     print(f"\nRestore one from your own terminal: {command} undo <id>")
     return 0
@@ -186,6 +187,8 @@ def _restore_from(identity: str, data: Any) -> int:
     print(f"Saved before: {describe_args(manifest.get('args'), 2000)}\n")
     if manifest.get("partial"):
         print("This copy is PARTIAL: " + "; ".join(manifest.get("why") or []) + "\n")
+    if skipped := not_copied(manifest.get("skipped") or [], _text):
+        print(f"Not in this copy: {skipped}.\n")
     for title, rows in (("Gone, to be restored", missing), ("Changed since, replaced only if you say so", differs)):
         if rows:
             print(f"{title} ({len(rows)}):")

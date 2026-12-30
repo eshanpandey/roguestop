@@ -37,7 +37,11 @@ KEEP_BYTES = 500 * 1024 * 1024       # all snapshots together
 KEEP_COUNT = 300
 _CHUNK = 1024 * 1024
 _ID = re.compile(r"[0-9a-f]{8}")
-_REBUILT = {"node_modules", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".tox", ".nox"}
+_CACHES = {"__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".tox", ".nox"}
+_CACHE_TAG = b"Signature: 8a477f597d28d172789f06886806bc55"    # https://bford.info/cachedir/
+# A virtual environment's own folders. It can share its folder with a project (`python -m venv .`),
+# so they are copied last, and of them only the installed packages are left out.
+_VENV_PARTS = {"bin", "scripts", "lib", "lib64", "include", "share"}
 
 
 def folder() -> Path:
@@ -56,11 +60,30 @@ def is_junction(info: os.stat_result) -> bool:
     return bool(getattr(info, "st_file_attributes", 0) & 0x400) and not stat.S_ISLNK(info.st_mode)
 
 
-def rebuildable(path: str, name: str) -> bool:
-    """A folder that a tool makes again: never worth the time."""
-    if name in _REBUILT:
-        return True
-    return os.path.isfile(os.path.join(path, "pyvenv.cfg")) or os.path.isfile(os.path.join(path, "CACHEDIR.TAG"))
+def is_venv(path: str) -> bool:
+    return os.path.isfile(os.path.join(path, "pyvenv.cfg"))
+
+
+def rebuildable(path: str, name: str) -> str:
+    """"packages" or "cache" for a folder that a tool makes again, else ""."""
+    if name == "node_modules":
+        return "packages"
+    if name in _CACHES:
+        return "cache"
+    tag = os.path.join(path, "CACHEDIR.TAG")
+    if is_venv(path) or not os.path.isfile(tag):
+        return ""
+    try:
+        with open(long_path(tag), "rb") as fh:
+            return "cache" if fh.read(len(_CACHE_TAG)) == _CACHE_TAG else ""
+    except OSError:
+        return ""
+
+
+def installed(path: str, venv: str) -> bool:
+    """Is `path` the folder a virtual environment installs packages into?"""
+    parts = os.path.relpath(path, venv).split(os.sep)
+    return parts[-1] == "site-packages" and len(parts) <= 3 and parts[0].lower() in ("lib", "lib64")
 
 
 class _Full(Exception):
@@ -75,7 +98,8 @@ class _Snapshot:
         self.bytes = 0
         self.files = 0
         self.missed: dict[str, int] = collections.Counter()   # reason -> how many
-        self.rebuilt: set[str] = set()
+        self.skipped: set[tuple[str, str]] = set()          # (what it is, folder name), left out on purpose
+        self.later: collections.deque = collections.deque()  # virtual environment folders, copied last
         self.stopped = ""                                    # a limit that ended the copy early
         self.own = os.path.realpath(home())
 
@@ -93,9 +117,12 @@ class _Snapshot:
             root = os.path.join(os.path.realpath(os.path.dirname(os.path.abspath(root))), os.path.basename(os.path.abspath(root)))
         if os.path.normcase(root + os.sep).startswith(os.path.normcase(self.own + os.sep)):
             return
-        queue = collections.deque([(root, os.path.basename(root), True)])
+        self.walk(collections.deque([(root, os.path.basename(root), True, "")]))
+
+    def walk(self, queue: collections.deque) -> None:
+        """Copy what is queued. `venv` is the virtual environment a path is in, if any."""
         while queue:
-            path, name, top = queue.popleft()
+            path, name, top, venv = queue.popleft()
             if path in self.seen:
                 continue
             self.seen.add(path)
@@ -108,15 +135,22 @@ class _Snapshot:
                 elif stat.S_ISDIR(info.st_mode):
                     if is_junction(info):
                         self.missed["Windows junctions"] += 1
-                    elif rebuildable(path, name):
-                        self.rebuilt.add(name)
+                    elif kind := rebuildable(path, name):
+                        self.skipped.add((kind, name))
+                    elif venv and installed(path, venv):
+                        self.skipped.add(("packages", os.path.basename(venv)))
+                        self.check()      # the empty folder, so that a restored environment can be filled again
+                        self.entries.append({"p": path, "t": "d", "m": stat.S_IMODE(info.st_mode)})
                     elif os.path.normcase(path) != os.path.normcase(self.own):
                         self.check()
                         self.entries.append({"p": path, "t": "d", "m": stat.S_IMODE(info.st_mode)})
                         cut = False
+                        root_of_venv = is_venv(path)
+                        venv = path if root_of_venv else venv
                         with os.scandir(long_path(path)) as inside:
                             for e in inside:
-                                queue.append((os.path.join(path, e.name), e.name, False))
+                                part = root_of_venv and e.name.lower() in _VENV_PARTS
+                                (self.later if part else queue).append((os.path.join(path, e.name), e.name, False, venv))
                                 if len(queue) > MAX_FILES * 4 or time.monotonic() > self.deadline:
                                     cut = True
                                     break
@@ -256,6 +290,7 @@ def take(plan: Plan, call: ToolCall) -> dict[str, Any] | None:
                 for path, follow in roots:
                     if os.path.lexists(long_path(path)):     # a file git lists as deleted has nothing to save
                         snap.add(path, follow)
+                snap.walk(snap.later)
             except _Full as full:
                 snap.stopped = str(full)
             except OSError as exc:       # a full disk, say: what is already listed was written
@@ -265,17 +300,12 @@ def take(plan: Plan, call: ToolCall) -> dict[str, Any] | None:
             why.append("part of what it changes is only known when it runs")
         if plan.cut:
             why.append("too many files to look through them all")
-        rebuilt = ", ".join(sorted(snap.rebuilt))
+        skipped = [list(s) for s in sorted(snap.skipped | plan.skipped)]
         if not snap.entries:
-            if rebuilt and not why:
-                why = [f"{rebuilt} can be rebuilt"]
-            return {"status": "none", "why": why} if why else None
-        if not why and rebuilt:
-            why_saved = [f"{rebuilt} (can be rebuilt)"]
-        else:
-            why_saved = why
+            return {"status": "none", "why": why, "skipped": skipped} if why or skipped else None
         manifest = {"v": 1, "id": identity, "at": time.time(), "tool": call.tool, "args": redact(call.args),
-                    "cwd": call.cwd, "partial": bool(why), "why": why_saved, "files": snap.files, "entries": snap.entries}
+                    "cwd": call.cwd, "partial": bool(why), "why": why,
+                    "skipped": skipped, "files": snap.files, "entries": snap.entries}
         text = json.dumps(manifest, default=str).encode("ascii")
         fd = os.open(tmp / "manifest.json", os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o600)
         with os.fdopen(fd, "wb") as fh:
@@ -289,7 +319,7 @@ def take(plan: Plan, call: ToolCall) -> dict[str, Any] | None:
     except OSError:
         pass
     return {"id": identity, "status": "partial" if why else "saved", "files": snap.files, "bytes": snap.bytes,
-            "why": why_saved, "manifest": hashlib.sha256(text).hexdigest()}
+            "why": why, "skipped": skipped, "manifest": hashlib.sha256(text).hexdigest()}
 
 
 def _rename(src: Path, dest: Path) -> None:

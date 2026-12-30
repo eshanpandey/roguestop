@@ -55,7 +55,7 @@ It is a second chance, not a backup:
 * **Also not covered:** paths that are only known when the command runs; edits inside a file by an editing tool; databases, cloud resources and remote machines; files inside containers.
 * **Not restored from git:** commits, branches and stashes (try `git reflog`), and the staged version of a file that differs from the one on disk.
 * **Archives:** files that `unzip` or `tar x` would unpack over are copied first. Not for zstd archives, or an archive that the same command downloads or builds.
-* **Left out:** `node_modules`, virtual environments, caches and other folders that can be rebuilt.
+* **Left out:** `node_modules`, the installed packages of a virtual environment, and cache folders. Your own files beside them are copied, even if the environment was made in your project folder. The prompt names what was left out.
 * **Not kept:** owners, extended attributes and hard links. Files in your temp folder outside the project are not copied.
 * **Privacy:** copies are not encrypted and can hold secrets. Only your user account can read them, and they are never uploaded. Delete the `undo` folder to remove them.
 

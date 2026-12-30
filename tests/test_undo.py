@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+from roguestop import plain
 from roguestop.audit import AuditLog
 from roguestop.engine import Engine
 from roguestop.models import ToolCall
@@ -330,7 +331,63 @@ def test_the_prompt_says_what_was_saved(tmp_path):
     (tmp_path / "docs" / "a").write_text("x")
     verdict = judge("rm -r docs && git push --force", tmp_path)
     assert verdict.decision == "ask"
-    assert "Undo: saved a copy of 1 file first, leaving out node_modules (can be rebuilt)" in verdict.summary(), verdict.summary()
+    assert "Undo: only PARTLY saved (1 file). Not copied: installed packages in node_modules" in verdict.summary(), verdict.summary()
+
+
+TAG = "Signature: 8a477f597d28d172789f06886806bc55\n"
+
+
+def make(root, *names, text="x"):
+    for name in names:
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text(text)
+
+
+@pytest.mark.parametrize("packages", ["lib/python3.12/site-packages", "Lib/site-packages"])
+def test_a_project_that_is_its_own_virtual_environment(tmp_path, person, packages):
+    app = tmp_path / "app"      # `python -m venv .`, or `uv venv .`, which also writes a cache tag
+    make(app, "pyvenv.cfg", "main.py", "data/notes.txt", "bin/my-script.sh", "lib/mine.py", "site-packages/mine.txt")
+    make(app, "CACHEDIR.TAG", text=TAG)
+    make(app, f"{packages}/pkg/__init__.py")
+    verdict = judge("rm -rf app", tmp_path)
+    assert verdict.undo["status"] == "saved" and verdict.undo["skipped"] == [["packages", "app"]], verdict.undo
+    assert "Only some of this can be undone" in plain._undo_line(verdict, [plain.Said("", "", files=True)], "rm -rf app")
+    # Windows and macOS see `Lib` and the `lib` made above as one folder, listed under the first name.
+    before = {k: v for k, v in tree(app).items() if not k.lower().startswith(packages.lower() + "/")}
+    wipe(app)
+    person.append("yes")
+    assert restore.run(verdict.undo["id"]) == 0
+    assert tree(app) == before
+
+
+@pytest.mark.parametrize("tag, saved", [("my notes", 2), (TAG, 0)])
+def test_only_a_real_cache_tag_marks_a_cache(tmp_path, tag, saved):
+    make(tmp_path / "d", "thesis.txt")
+    make(tmp_path / "d", "CACHEDIR.TAG", text=tag)
+    undo = judge("rm -rf d", tmp_path).undo
+    assert undo.get("files", 0) == saved, undo
+    assert undo["skipped"] == ([] if saved else [["cache", "d"]])
+
+
+def test_the_persons_files_are_copied_before_the_environment(tmp_path, monkeypatch):
+    make(tmp_path / "app", "pyvenv.cfg", "deep/down/mine.txt", *[f"include/h{i}" for i in range(20)])
+    make(tmp_path, "other.txt")
+    monkeypatch.setattr(store, "MAX_FILES", 8)
+    undo = judge("rm -rf app other.txt", tmp_path).undo
+    manifest = json.loads((store.folder() / undo["id"] / "manifest.json").read_text())
+    names = {os.path.basename(e["p"]) for e in manifest["entries"]}
+    assert undo["status"] == "partial" and {"mine.txt", "other.txt"} <= names, names
+
+
+@pytest.mark.parametrize("command, files, said", [
+    ("rm -rf node_modules", ["node_modules/a.js"], 'No copy was saved. Not copied: installed packages in "node_modules"'),
+    ('find . -name "*.log" -delete', ["a.log", "node_modules/b.log"], 'Not copied: installed packages in "node_modules"'),
+])
+def test_what_is_left_out_is_said(tmp_path, command, files, said):
+    make(tmp_path, *files)
+    verdict = judge(command, tmp_path)
+    text = plain._undo_line(verdict, [plain.Said("", "", files=True)], command)
+    assert said in text and "You can undo" not in text, text
 
 
 @pytest.mark.parametrize("limit, value, why", [

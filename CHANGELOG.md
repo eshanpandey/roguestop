@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+* Undo skipped a whole folder when it held a Python virtual environment (`python -m venv .`) or a `CACHEDIR.TAG` file, your own files included, while saying a copy was saved. Now only the installed packages and real cache folders are left out, and the prompt says so.
+
 ## 0.5.0
 
 ### Added
