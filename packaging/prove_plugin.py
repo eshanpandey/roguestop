@@ -57,6 +57,7 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 def main() -> int:
     zipped = Path(sys.argv[1]).resolve()
     from_python = "--from-python" in sys.argv[2:]
+    sys.stdout.reconfigure(errors="replace")  # Claude Code prints marks a Windows console cannot show
     claude = shutil.which("claude")
     assert claude, "Claude Code is not installed"
     work = Path(tempfile.mkdtemp(prefix="roguestop-proof-"))
