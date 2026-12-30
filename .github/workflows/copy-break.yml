@@ -1,0 +1,59 @@
+# Runs tests/copy_break against the released 0.5.1 undo and against the Rust `copies` build on
+# another branch. Failures are findings: each step reports and the job carries on.
+name: copy-break
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ["tests/copy_break/**", ".github/workflows/copy-break.yml"]
+permissions:
+  contents: read
+env:
+  RUST_REF: claude/project-thread-r06upt
+  PYTHONUTF8: "1"
+jobs:
+  break:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - run: pip install roguestop==0.5.1 pytest ${{ runner.os == 'Windows' && 'pywinpty' || '' }}
+      - name: Released 0.5.1 undo
+        shell: bash
+        run: python tests/copy_break/run.py --tool py051 --bin roguestop
+      - name: Fetch the Rust build
+        id: rust
+        continue-on-error: true
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.RUST_REF }}
+          path: _rust
+      - name: Build
+        if: steps.rust.outcome == 'success'
+        shell: bash
+        run: cargo build --release --manifest-path _rust/rust/Cargo.toml
+      - name: Rust copies, every way of losing files
+        if: steps.rust.outcome == 'success'
+        shell: bash
+        run: |
+          bin=$(find "$PWD/_rust/rust/target/release" -maxdepth 1 -type f \( -name roguestop -o -name roguestop.exe \) | head -1)
+          python tests/copy_break/run.py --tool rust --bin "$bin"
+          echo "bin=$bin" >> "$GITHUB_ENV"
+      - name: Timing, crashes, full disk, privacy
+        if: steps.rust.outcome == 'success'
+        shell: bash
+        run: |
+          tiny=""
+          if [ "$RUNNER_OS" = Linux ]; then
+            mkdir -p /tmp/tiny-fs && sudo mount -t tmpfs -o size=80m,mode=1777 tmpfs /tmp/tiny-fs && tiny="--full-disk /tmp/tiny-fs"
+          fi
+          python tests/copy_break/extra.py --bin "$bin" $tiny
