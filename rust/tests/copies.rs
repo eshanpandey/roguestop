@@ -1,0 +1,235 @@
+//! Automatic copies, through the command line and the hook, as an agent and a user would meet them.
+
+use serde_json::{json, Value};
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
+
+struct Box_ {
+    _tmp: tempfile::TempDir,
+    home: PathBuf,
+    work: PathBuf,
+}
+
+fn setup() -> Box_ {
+    let tmp = tempfile::tempdir().unwrap();
+    let base = dunce::canonicalize(tmp.path()).unwrap();
+    let (home, work) = (base.join("home"), base.join("work"));
+    std::fs::create_dir_all(&home).unwrap();
+    std::fs::create_dir_all(&work).unwrap();
+    Box_ { _tmp: tmp, home, work }
+}
+
+impl Box_ {
+    fn command(&self, args: &[&str], env: &[(&str, &str)]) -> Command {
+        let mut c = Command::new(env!("CARGO_BIN_EXE_roguestop"));
+        let user = self.home.parent().unwrap();
+        c.args(args).env("ROGUESTOP_HOME", &self.home).env("HOME", user).env("USERPROFILE", user).current_dir(&self.work)
+            .env_remove("CLAUDE_PROJECT_DIR").env_remove("ROGUESTOP_POLICY").env_remove("ROGUESTOP_UNATTENDED")
+            .envs(env.iter().copied()).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+        c
+    }
+
+    fn json(&self, args: &[&str], env: &[(&str, &str)]) -> Value {
+        let out = self.command(&[args, &["--json"]].concat(), env).output().unwrap();
+        serde_json::from_slice(&out.stdout).unwrap_or_else(|e| panic!("{e}: {out:?}"))
+    }
+
+    fn hook(&self, event: &str, env: &[(&str, &str)]) -> String {
+        let mut child = self.command(&["hook", "claude-code"], env).spawn().unwrap();
+        let input = json!({"hook_event_name": event, "session_id": "s", "cwd": self.work, "prompt": "tidy up",
+                           "tool_name": "Bash", "tool_input": {"command": "echo hi"}});
+        child.stdin.take().unwrap().write_all(input.to_string().as_bytes()).unwrap();
+        String::from_utf8(child.wait_with_output().unwrap().stdout).unwrap()
+    }
+
+    fn write(&self, path: &str, text: &str) {
+        let path = self.work.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+
+    fn read(&self, path: &str) -> String {
+        std::fs::read_to_string(self.work.join(path)).unwrap_or_else(|_| "<gone>".into())
+    }
+
+    fn take(&self, env: &[(&str, &str)]) -> String {
+        self.json(&["copies", "take"], env)["copy"]["id"].as_str().unwrap().into()
+    }
+
+    fn changes(&self, id: &str) -> Vec<(String, String)> {
+        let all = self.json(&["copies", "changes", id], &[]);
+        all["changes"].as_array().unwrap().iter()
+            .map(|c| (c["change"].as_str().unwrap().into(), c["path"].as_str().unwrap().into())).collect()
+    }
+
+    /// Wait until the session's last copy of this reason is written.
+    fn wait_for(&self, reason: &str) {
+        let until = Instant::now() + Duration::from_secs(20);
+        loop {
+            let copies = self.home.join("copies");
+            let found = std::fs::read_dir(&copies).into_iter().flatten().flatten().any(|p| {
+                std::fs::read_dir(p.path().join("snaps")).into_iter().flatten().flatten().any(|f| {
+                    f.path().extension().is_some_and(|e| e == "jsonl")
+                        && std::fs::read_to_string(f.path()).is_ok_and(|t| t.lines().next().is_some_and(|l| l.contains(&format!("\"reason\":\"{reason}\""))))
+                })
+            });
+            if found {
+                return;
+            }
+            assert!(Instant::now() < until, "no {reason} copy");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+}
+
+#[test]
+fn a_task_can_be_taken_back_whatever_did_it() {
+    let b = setup();
+    b.write(".env", "KEY=1");
+    b.write("src/deep/a.rs", "a");
+    b.write("data/big.csv", &"1,2,3\n".repeat(10_000));
+    b.write("same.txt", "one");
+    assert_eq!(b.hook("UserPromptSubmit", &[]), "");
+    assert_eq!(b.hook("PreToolUse", &[]), "");
+    // The agent's work, by any means.
+    std::fs::remove_dir_all(b.work.join("src")).unwrap();
+    std::fs::remove_file(b.work.join(".env")).unwrap();
+    b.write("same.txt", "two");
+    b.write("made/new.txt", "new");
+    assert_eq!(b.hook("Stop", &[]), "");
+    b.wait_for("stop");
+    let id = b.json(&["copies", "list"], &[])["copies"][0]["id"].as_str().unwrap().to_string();
+    let done = b.json(&["copies", "restore", &id, "--all"], &[]);
+    assert_eq!(done["restored"], json!([".env", "same.txt", "src/deep/a.rs"]), "{done}");
+    assert_eq!((b.read(".env"), b.read("src/deep/a.rs"), b.read("same.txt")), ("KEY=1".into(), "a".into(), "one".into()));
+    assert_eq!(b.read("made/new.txt"), "new", "new files stay unless asked");
+    // Undo the restore.
+    let undo = done["undo_id"].as_str().unwrap();
+    b.json(&["copies", "restore", undo, "--all", "--remove-added"], &[]);
+    assert_eq!((b.read(".env"), b.read("same.txt")), ("<gone>".into(), "two".into()));
+}
+
+#[test]
+fn the_users_later_edits_are_not_overwritten_unasked() {
+    let b = setup();
+    b.write("notes.txt", "original");
+    b.hook("UserPromptSubmit", &[]);
+    b.hook("PreToolUse", &[]);
+    b.write("notes.txt", "agent");
+    b.hook("Stop", &[]);
+    b.wait_for("stop");
+    b.write("notes.txt", "mine, afterwards");
+    let id = b.json(&["copies", "list"], &[])["copies"][0]["id"].as_str().unwrap().to_string();
+    let done = b.json(&["copies", "restore", &id, "notes.txt"], &[]);
+    assert_eq!(done["restored"], json!([]));
+    assert!(done["skipped"][0]["why"].as_str().unwrap().contains("--force"), "{done}");
+    assert_eq!(b.read("notes.txt"), "mine, afterwards");
+    b.json(&["copies", "restore", &id, "notes.txt", "--force"], &[]);
+    assert_eq!(b.read("notes.txt"), "original");
+}
+
+#[test]
+fn only_what_can_be_made_again_is_left_out() {
+    let b = setup();
+    b.write("node_modules/x/index.js", "x");
+    b.write("env/pyvenv.cfg", "home = /usr");
+    b.write("env/notes.txt", "mine");
+    b.write("env/lib/python3.12/site-packages/p.py", "p");
+    b.write("site-packages/mine.py", "mine");
+    b.write("cache/CACHEDIR.TAG", "Signature: 8a477f597d28d172789f06886806bc55");
+    b.write("cache/kept.txt", "kept");
+    b.write("target/kept.txt", "kept");
+    let copy = b.json(&["copies", "take"], &[]);
+    let mut left: Vec<&str> = copy["copy"]["left_out"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
+    left.sort_unstable();
+    assert_eq!(left, ["env/lib/python3.12/site-packages", "node_modules"]);
+    assert_eq!(copy["copy"]["files"], 6);
+}
+
+#[test]
+fn says_what_was_not_saved() {
+    let b = setup();
+    b.write("small.txt", "s");
+    b.write("large.bin", &"x".repeat(2000));
+    let limit = [("ROGUESTOP_COPY_MAX_FILE", "1000")];
+    let copy = b.json(&["copies", "take"], &limit);
+    assert!(copy["copy"]["missing"][0].as_str().unwrap().starts_with("large.bin: larger than"), "{copy}");
+    b.hook("UserPromptSubmit", &limit);
+    let warned = b.hook("PreToolUse", &limit);
+    assert!(warned.contains("incomplete") && warned.contains("large.bin"), "{warned}");
+    std::fs::remove_file(b.work.join("large.bin")).unwrap();
+    let id = copy["copy"]["id"].as_str().unwrap();
+    let done = b.json(&["copies", "restore", id, "--all"], &limit);
+    assert_eq!(done["restored"], json!([]), "{done}");
+}
+
+#[test]
+fn a_slow_copy_does_not_delay_the_prompt_and_is_admitted() {
+    let b = setup();
+    b.write("a", "a");
+    let env = [("ROGUESTOP_TEST_COPY_DELAY", "3"), ("ROGUESTOP_COPY_WAIT", "0.2")];
+    let start = Instant::now();
+    assert_eq!(b.hook("UserPromptSubmit", &env), "");
+    assert!(start.elapsed() < Duration::from_millis(2500), "the prompt waited {:?}", start.elapsed());
+    assert!(b.hook("PreToolUse", &env).contains("is not finished"));
+    assert_eq!(b.hook("PreToolUse", &env), "", "said once");
+    b.wait_for("prompt");
+}
+
+#[test]
+fn damaged_copies_are_not_restored_as_if_they_were_good() {
+    let b = setup();
+    b.write("a.txt", &"words ".repeat(100));
+    let id = b.take(&[]);
+    let packs = std::fs::read_dir(b.home.join("copies")).unwrap().next().unwrap().unwrap().path().join("packs");
+    let pack = std::fs::read_dir(packs).unwrap().next().unwrap().unwrap().path();
+    let mut bytes = std::fs::read(&pack).unwrap();
+    let last = bytes.len() - 1;
+    bytes[last] ^= 1;
+    std::fs::write(&pack, bytes).unwrap();
+    b.write("a.txt", "changed");
+    let done = b.json(&["copies", "restore", &id, "--all", "--force"], &[]);
+    assert_eq!(done["restored"], json!([]));
+    assert_eq!(b.read("a.txt"), "changed");
+}
+
+#[test]
+fn moved_and_unchanged_files_are_stored_once_and_old_copies_go() {
+    let b = setup();
+    b.write("a.txt", "one");
+    b.take(&[]);
+    std::fs::rename(b.work.join("a.txt"), b.work.join("b.txt")).unwrap();
+    assert_eq!(b.json(&["copies", "take"], &[])["copy"]["new_files"], 0);
+    // Nothing changed, then keep nothing old: the newest still has its contents.
+    let last = b.take(&[("ROGUESTOP_COPY_KEEP_DAYS", "0")]);
+    assert_eq!(b.json(&["copies", "list"], &[])["copies"].as_array().unwrap().len(), 1);
+    std::fs::remove_file(b.work.join("b.txt")).unwrap();
+    assert_eq!(b.changes(&last), [("deleted".into(), "b.txt".into())]);
+    b.json(&["copies", "restore", &last, "--all"], &[]);
+    assert_eq!(b.read("b.txt"), "one");
+}
+
+#[cfg(unix)]
+#[test]
+fn never_writes_through_a_link() {
+    let b = setup();
+    let outside = b.home.parent().unwrap().join("outside");
+    std::fs::create_dir_all(&outside).unwrap();
+    std::fs::write(outside.join("f"), "outside").unwrap();
+    b.write("d/f", "inside");
+    let id = b.take(&[]);
+    std::fs::remove_dir_all(b.work.join("d")).unwrap();
+    std::os::unix::fs::symlink(&outside, b.work.join("d")).unwrap();
+    let done = b.json(&["copies", "restore", &id, "d/f", "--force"], &[]);
+    assert_eq!(std::fs::read_to_string(outside.join("f")).unwrap(), "outside", "{done}");
+}
+
+#[test]
+fn a_home_folder_is_not_a_project() {
+    let b = setup();
+    let user: &Path = b.home.parent().unwrap();
+    let out = b.json(&["copies", "take", "--project", user.to_str().unwrap()], &[]);
+    assert_eq!(out["ok"], false);
+}

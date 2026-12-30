@@ -2,6 +2,7 @@
 
 use super::{unchecked_verdict, Adapter, Known, Reply};
 use crate::audit::AuditLog;
+use crate::copies::hook as copies;
 use crate::engine::Engine;
 use crate::models::{flatten, Decision, ToolCall, Verdict};
 use crate::state::FileStateStore;
@@ -58,11 +59,18 @@ impl Adapter for ClaudeCode {
             "UserPromptSubmit" => {
                 let mut problems = engine.policy.warnings.clone();
                 problems.extend(engine.observe_user(&call.session_id, &text_of(event, "prompt", "")));
+                if engine.policy.undo {
+                    problems.extend(copies::before_task(call.cwd.as_deref(), &call.session_id));
+                }
                 notice(None, &problems)
             }
             "PreToolUse" => {
                 let verdict = engine.evaluate(&call);
-                notice(decision(&verdict), &verdict.problems)
+                let mut problems = verdict.problems.clone();
+                if engine.policy.undo && verdict.decision != Decision::Block {
+                    problems.extend(copies::before_change(call.cwd.as_deref(), &call.session_id, &call.tool));
+                }
+                notice(decision(&verdict), &problems)
             }
             "PostToolUse" => {
                 let verdict = engine.observe(&call, event.get("tool_response").unwrap_or(&Value::Null));
@@ -74,6 +82,10 @@ impl Adapter for ClaudeCode {
                         f.evidence),
                 }}));
                 notice(warning, &verdict.problems)
+            }
+            "Stop" => {
+                let problems: Vec<String> = engine.policy.undo.then(|| copies::after_task(call.cwd.as_deref(), &call.session_id)).flatten().into_iter().collect();
+                notice(None, &problems)
             }
             _ => Reply::default(),
         }

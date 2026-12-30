@@ -91,6 +91,26 @@ patterns to the fast `regex` engine). `re!` compiles each on first use. Differen
 - `pattern.match` is anchored: start the pattern with `^`.
 - A search that hits the backtracking limit panics, which ends in a question.
 
+## Automatic project copies (`copies/`)
+
+A copy of the whole project before each task, so files can be got back whatever deleted them. Separate
+from `undo/`, which reads a command and copies what it expects to lose.
+
+- `UserPromptSubmit` starts `roguestop copies take` on its own and returns. The first tool call that can
+  change files waits up to 4 s for it, and says so if it is not finished. `Stop` takes another copy,
+  which is how the agent's changes are told from the user's later ones.
+- Store: `~/.roguestop/copies/<project>/`, one list per copy and one new pack of contents per copy
+  (one new file for the system to scan, not one per project file). Unchanged files are not read again.
+  LZ4, SHA-256 checked on the way back. No hard links, links are not followed.
+- Everything is copied, git-ignored files and `.git` included, except `node_modules`, `site-packages`
+  under `lib/`, `__pycache__`, tool caches and Cargo's build subfolders, which are named.
+- Restore copies what is there first, so it can be undone; it leaves later edits, new files and git's
+  records alone unless asked.
+- Command line: `roguestop copies take | list | changes [ID] | restore ID (PATH...|--all) | delete`,
+  all with `--json`.
+- Limits: deleting your home folder deletes the copies too. On Windows a rewrite that keeps a file's
+  size and modified time is not noticed. Empty folders created by a task are not listed.
+
 ## Crates
 
 | crate | why |
@@ -100,6 +120,7 @@ patterns to the fast `regex` engine). `re!` compiles each on first use. Differen
 | `yaml-rust2` | pure Rust, and its events say whether a scalar was quoted, needed for PyYAML's booleans |
 | `sha2` | log chain, trust, call signatures |
 | `dunce` | resolved Windows paths without `\\?\` |
+| `lz4_flex` | copies take less disk and fewer bytes to write |
 
 No async runtime, no argument-parsing framework, no C dependencies. File locks come from `std`
 (Rust 1.89). `panic = "unwind"` is required.
