@@ -1,0 +1,31 @@
+name: rust
+on:
+  pull_request:
+    paths: ["rust/**", "src/roguestop/**", "hooks/**", ".github/workflows/rust.yml"]
+  push:
+    branches: [main]
+    paths: ["rust/**", "src/roguestop/**", "hooks/**", ".github/workflows/rust.yml"]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.13"
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo test --manifest-path rust/Cargo.toml
+      - run: cargo build --release --manifest-path rust/Cargo.toml
+      - run: pip install pyyaml click
+      - name: Same replies, state and log as Python on sample events
+        run: python rust/bench/compare.py
+        shell: bash
+      - name: Hook start-up time
+        run: python rust/bench/startup.py
+        shell: bash
