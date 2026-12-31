@@ -23,6 +23,7 @@ use crate::policy::Policy;
 use crate::state::SessionState;
 
 pub use custom::custom_rules;
+pub use self_protect::RESTORES;
 
 /// What a rule looks at. The shell analysis, cached per call, is added here by W2.
 pub struct Context<'a> {
