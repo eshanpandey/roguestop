@@ -1,5 +1,5 @@
 {
-  "description": "RogueStop: records the user's intent, checks each tool call before it runs, and scans tool output for injected instructions.",
+  "description": "RogueStop: saves a copy before a command deletes files, checks each tool call before it runs, and scans tool output for injected instructions.",
   "hooks": {
     "UserPromptSubmit": [
       {
@@ -12,7 +12,7 @@
       {
         "matcher": "*",
         "hooks": [
-          {"type": "command", "command": "case \"$OSTYPE\" in msys*|cygwin*) set -- python py python3;; *) set -- python3 python py;; esac; for p in \"$@\"; do out=$(\"$p\" \"${CLAUDE_PLUGIN_ROOT}/hooks/roguestop_hook.py\") && { [ -z \"$out\" ] || printf '%s\\n' \"$out\"; exit 0; }; done; echo 'RogueStop did not check this: no working Python was found.' >&2; exit 1", "timeout": 10}
+          {"type": "command", "command": "case \"$OSTYPE\" in msys*|cygwin*) set -- python py python3;; *) set -- python3 python py;; esac; for p in \"$@\"; do out=$(\"$p\" \"${CLAUDE_PLUGIN_ROOT}/hooks/roguestop_hook.py\" PreToolUse) && { [ -z \"$out\" ] || printf '%s\\n' \"$out\"; exit 0; }; done; for p in \"$@\"; do out=$(\"$p\" \"${CLAUDE_PLUGIN_ROOT}/src/roguestop/broken.py\") && { printf '%s\\n' \"$out\"; exit 0; }; done; echo 'RogueStop did not check this: no working Python was found.' >&2; exit 1", "timeout": 10}
         ]
       }
     ],

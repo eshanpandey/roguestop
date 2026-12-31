@@ -83,6 +83,7 @@ class Verdict:
     decision: str
     findings: list[Finding] = field(default_factory=list)
     problems: list[str] = field(default_factory=list)   # what RogueStop itself could not do; for the user, not the log
+    failed_rules: list[str] = field(default_factory=list)   # rules that crashed, so did not check this call
     allow_code: str | None = None      # what the user can pass to `roguestop allow` (see allow.py)
     allowed_by_user: bool = False      # would have asked, but the user had allowed this exact call
     undo: dict[str, Any] | None = None  # what was copied before the call, see undo/

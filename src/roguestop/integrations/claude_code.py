@@ -13,11 +13,12 @@ import sys
 from pathlib import Path
 from typing import Any, TextIO
 
-from .. import plain
+from .. import broken, plain
 from ..audit import AuditLog, home
 from ..engine import Engine
 from ..models import Decision, ToolCall, Verdict
 from ..policy import load as load_policy
+from ..policy import seen_unattended
 from ..state import FileStateStore
 from ..textio import read_event, read_json, write_json
 from ..watchdog import MESSAGE, deadline, monitoring, note_mode, unchecked
@@ -52,7 +53,13 @@ def handle(event: dict[str, Any], engine: Engine | None = None) -> dict[str, Any
 
     if name == "PreToolUse":
         verdict = engine.evaluate(call)
-        return _notice(_decision(verdict, call), verdict.problems)
+        out = _decision(verdict, call)
+        # A rule that crashed may be the one that would have stopped this, so a call nothing else stopped isn't passed.
+        if out is None and verdict.failed_rules and not monitoring():
+            failed = verdict.failed_rules
+            why = f"Its {failed[0]} check crashed." if len(failed) == 1 else f"{len(failed)} of its checks crashed."
+            out = broken.answer(why, event, verdict.unattended or seen_unattended())
+        return _notice(out, verdict.problems)
 
     if name == "PostToolUse":
         verdict = engine.observe(call, event.get("tool_response"))
@@ -111,14 +118,30 @@ def _out_of_time(event: Any, stdout: TextIO) -> int:
     return 0
 
 
-def run_hook(stdin: TextIO = sys.stdin, stdout: TextIO = sys.stdout) -> int:
+def _failed(event: Any, exc: Exception) -> dict[str, Any] | None:
+    """RogueStop crashed: ask before a call it did not check. After one, or at a prompt, just say so."""
+    name = event.get("hook_event_name", "PreToolUse") if isinstance(event, dict) else None
+    if name != "PreToolUse" or monitoring():
+        said = "let this call through unchecked" if name is None else "did not check this"
+        if name is None:
+            print("roguestop: allowing call", file=sys.stderr)
+        return _notice(None, [f"it failed and {said} ({exc})"])
+    why = f"The error was: {str(exc)[:200]}" if event else broken.STOPPED
+    return broken.answer(why, event, seen_unattended())
+
+
+def run_hook(stdin: TextIO = sys.stdin, stdout: TextIO = sys.stdout, expect: str = "") -> int:
+    """`expect` is the event this command is registered for, if it says: needed when the input can't be read."""
+    event: Any = None
     try:
         event = read_event(stdin)
         with deadline(lambda: _out_of_time(event, stdout)):
             out = handle(event)
-    except Exception as exc:  # fail open: never break the user's agent because of us
-        print(f"roguestop: hook error, allowing call: {exc}", file=sys.stderr)
-        out = _notice(None, [f"it failed and let this call through unchecked ({exc})"])
+    except Exception as exc:  # a broken RogueStop must not let a call through unseen
+        print(f"roguestop: hook error: {exc}", file=sys.stderr)
+        if event is None and expect == "PreToolUse":
+            event = {}      # an empty event is a tool call we know nothing about
+        out = _failed(event, exc)
     if out:
         json.dump(out, stdout)
     return 0

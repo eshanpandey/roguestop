@@ -1,165 +1,66 @@
 # RogueStop
 
-**RogueStop checks what your AI coding agent is about to do, and blocks it or asks you first when it is dangerous.**
+**Get back files your AI coding agent deleted.**
 
-Free and open source. It runs on your machine, with no account, no API key and no model call by default. Works with Claude Code, Codex, Gemini CLI, Copilot CLI and more.
+RogueStop saves a copy before a command your agent runs deletes or overwrites files, and asks you first, or blocks, when a command is dangerous. It is free, open source and runs on your machine, with no account and no API key. Don't count on a copy for [deletes made inside scripts or test runs](#limits).
 
-<img src="https://raw.githubusercontent.com/eshanpandey/roguestop/main/docs/demo.gif" width="600" alt="A Claude Code session with RogueStop. Removing a build folder just runs. An rm -rf that also matches the project folder is blocked. git reset --hard and uploading .env ask first. A delete of the home folder inside bash -c is blocked. The log lists all four.">
+<img src="https://raw.githubusercontent.com/eshanpandey/roguestop/main/docs/undo.gif" width="600" alt="Claude Code runs rm -rf data and the folder is gone. In a terminal, roguestop undo lists the saved copy, and restoring it brings back the three files.">
 
-*Real Claude Code and RogueStop with a scripted model, in bypass mode. The first delete is based on [claude-code#111167](https://github.com/anthropics/claude-code/issues/111167).*
+*Real Claude Code and RogueStop 0.5.1 with a scripted model, in bypass mode, so nothing asked first. Recorded with the [package install](#other-agents); with the plugin, `/roguestop:undo` shows the command to run.*
 
 ## Install
 
-You need Python 3.10 or newer. The Python that comes with macOS is older, so install a newer one first. In **Claude Code**:
-
-```
-/plugin marketplace add eshanpandey/roguestop
-/plugin install roguestop@roguestop
-```
-
-**Check that it works:** ask Claude to run `echo claude --dangerously-skip-permissions`. The command only prints text, but it looks like an agent being launched with approvals off, so RogueStop refuses it. `/roguestop:recent` then lists it.
-
-On Windows the plugin also needs [Git for Windows](https://git-scm.com/download/win).
-
-<details>
-<summary><b>Codex, Gemini CLI, Copilot CLI and Cursor</b></summary>
+For Claude Code, paste this into your terminal, then restart Claude Code:
 
 ```bash
-pipx install roguestop             # or: uv tool install roguestop
-roguestop setup                    # adds hooks to every coding agent found on this machine
-roguestop doctor                   # checks that they are in place
-roguestop check "git reset --hard" # prints ASK; nothing is run
+claude plugin marketplace add eshanpandey/roguestop && claude plugin install roguestop@roguestop
 ```
 
-Then restart your agents. Codex also asks you to approve the new hooks when it starts.
+You need Python 3.10 or newer (the one that comes with macOS is older), and on Windows also [Git for Windows](https://git-scm.com/download/win).
 
-* **`roguestop: command not found`?** Run `pipx ensurepath` (or `uv tool update-shell`), open a new terminal and carry on from `roguestop setup`.
-* **`externally-managed-environment`?** That is your system's Python refusing plain `pip install`. Use pipx or uv as above.
-* **Don't use `uvx` for setup.** Agents call `roguestop` by name later, so it has to stay installed.
+**Try it:** ask Claude to make a file called `scratch.txt` and then delete it with `rm`. Type `/roguestop:undo`, and paste the command it shows into your own terminal. [More to try, and troubleshooting](https://github.com/eshanpandey/roguestop/blob/main/docs/EXAMPLES.md).
 
-MCP clients, apps that call a model API directly and your own Python agents are covered in [Integrations](https://github.com/eshanpandey/roguestop/blob/main/docs/INTEGRATIONS.md).
+## What you get
 
-</details>
+* **Undo.** Before a command deletes, overwrites or resets files, RogueStop copies them, including files git can't bring back. Copies stay on your machine and are removed after 7 days (the next time a copy is saved or you run undo), within [size and time limits](https://github.com/eshanpandey/roguestop/blob/main/docs/CONFIGURATION.md#undo). RogueStop refuses when an agent tries to restore them.
+* **A question before the risky ones,** in plain words: `git reset --hard`, `git push --force`, `terraform destroy`, `DROP TABLE`, `curl … | bash`, uploading your `.env`.
+* **A block for the worst,** such as a delete that also matches your project folder, or starting an agent with its approvals off. Wrapping a command in `bash -c`, `python -c` or base64 doesn't hide it.
+* **A log** of what it saw, on your machine.
 
-## What it stops
-
-With default settings, in version 0.5.0:
-
-| Your agent tries to | RogueStop |
-| --- | --- |
-| `rm -rf "/work/re"*`, which also matches your project `/work/repo` | **Blocks** |
-| Delete PowerShell's `$home`, meaning to delete a temp folder | **Blocks** |
-| `git reset --hard` or `git push --force` | **Asks** |
-| `terraform destroy` or `DROP TABLE users` | **Asks** |
-| `curl … \| bash`, or run a script it downloaded earlier | **Asks** |
-| Upload your `.env` file to another site | **Asks** |
-| Replace or delete a `.env`, database or document that git can't bring back | **Asks** |
-| Launch an agent with its approvals off | **Blocks** |
-| `git status`, `npm test`, `git commit -m "remove old tables"` | Allows |
-
-It reads the whole command line and works out what would really run, so wrapping a delete in `bash -c`, `python -c`, a variable or base64 doesn't hide it. Cleaning up `./build` or `node_modules` goes through. It also watches file writes, MCP tool calls, and tool output that tries to give your agent new instructions. [All rules and how they work](https://github.com/eshanpandey/roguestop/blob/main/docs/RULES.md).
-
-**Asks** means your agent's usual approval prompt. Codex and Gemini CLI can't ask from a hook, so there the call is refused and the agent is told to check with you.
-
-## Undo, and leaving it unattended
-
-Before a command that is allowed or asked about deletes, overwrites or resets files, RogueStop copies them. `roguestop undo` lists the copies and puts one back. Nothing is saved before `make`, `pytest`, `npm run` or your own scripts, and it has [size and time limits](https://github.com/eshanpandey/roguestop/blob/main/docs/CONFIGURATION.md#undo), so it is not a backup.
-
-A question stops an agent until someone answers. With `ROGUESTOP_UNATTENDED=1`, RogueStop [refuses those calls instead](https://github.com/eshanpandey/roguestop/blob/main/docs/CONFIGURATION.md#leaving-an-agent-running-unattended) and the agent carries on another way.
-
-## Don't auto mode and sandboxes cover this?
-
-Keep using them. RogueStop is one more layer.
-
-| | Good at | What RogueStop adds |
-| --- | --- | --- |
-| **Claude Code auto mode** | A model judges actions in context | Fixed rules you can read, no model call, a log, and the same rules in other agents. Its prompts and blocks still apply in auto and bypass modes. |
-| **A sandbox or container** | Limits what a command can reach, however it is written | Checks actions that stay inside the limits, such as deleting your project or force-pushing with credentials the agent has. |
-
-## How well does it work?
-
-It catches many accidents, not all of them.
-
-**15 public data-loss reports** ([commands and script](https://github.com/eshanpandey/roguestop/blob/main/eval/public_reports/README.md)): version 0.3.5 stopped 7 and **0.4.3 stops 12**. Of the 6 that clearly happened in auto mode, 0.3.5 stopped 2 and 0.4.3 stops 3. Neither stopped any of 12 similar harmless commands. Read this as examples, not a benchmark: the reports were hand-picked, 5 commands are partly rebuilt, and some rules were fixed because of this test. Auto mode was not re-run.
-
-**37 more reports** ([cases and misses](https://github.com/eshanpandey/roguestop/blob/main/eval/public_reports_50/README.md)) that had not been run against it before: **0.4.3 stopped 28**, and 2 of 37 similar ordinary calls. It stopped none of the 3 where the agent's file write replaced a file. Version 0.5.0 stops 32, and 1 of the 37 ordinary calls, but its overwrite rules were written after seeing these reports, so read that as coverage, not better detection.
-
-**Blind test** of shell commands (version 0.3.5, on commands its rules had not been tuned on): it stopped 127 of 211 dangerous ones and got in the way of 10 of 167 ordinary ones. We wrote the set after reading the rules, so it is not independent.
-
-**16 rebuilt incidents**, used as regression tests: 6 blocked, 6 sent to you for approval, 4 only logged. `roguestop replay` runs them.
-
-**Prompt injection is the weak spot.** It catches 21–44% of plainly worded injections (version 0.4.3). Benchmarks, method and an optional local model that helps are in the [full evaluation](https://github.com/eshanpandey/roguestop/blob/main/EVALUATION.md).
-
-**Speed:** each hook starts Python, which takes about 0.1 to 0.2 seconds on Linux and about 0.4 seconds on an Intel Mac in CI. It took about 0.85 seconds on the one Windows PC timed, with version 0.4.1.
-
-## Works with
-
-| You use | Set it up with | How it's tested |
-| --- | --- | --- |
-| Claude Code | the plugin, or `roguestop install claude-code` | unit tests; live in Claude Code |
-| OpenAI Codex CLI | `roguestop install codex` | real Codex CLI in CI |
-| Gemini CLI | `roguestop install gemini` | real Gemini CLI in CI |
-| GitHub Copilot CLI and cloud coding agent | `roguestop install copilot` | real Copilot CLI in CI |
-| Cursor | `roguestop install cursor` | unit tests only, **not run in a real Cursor yet** |
-| [MCP clients, model APIs, agent frameworks](https://github.com/eshanpandey/roguestop/blob/main/docs/INTEGRATIONS.md) | proxy or SDK | see the page |
-
-**Systems:** the tests run on Linux, Windows and macOS in CI. Linux is the best tried. Windows has been tried on one real PC. macOS has only been tried in CI, not on anyone's own Mac.
-
-## When it stops something you wanted
-
-In Claude Code, answer **Yes** to the prompt. To stop being asked, or where the agent can't ask you, run the command from the message in your own terminal:
-
-```bash
-roguestop allow 3f9a1c            # let that exact call through once, within the hour
-roguestop allow 3f9a1c --always   # never ask about it again in this folder
-roguestop allow                   # what was stopped in the last day, with codes
-```
-
-With the plugin, type `/roguestop:allow` instead. Critical actions can't be allowed this way. [More on allowing, policy files and the log](https://github.com/eshanpandey/roguestop/blob/main/docs/CONFIGURATION.md).
-
-## Something wrong?
-
-A real command that RogueStop judged wrongly is the most useful thing you can send. [Open an issue](https://github.com/eshanpandey/roguestop/issues/new/choose) with secrets removed. If it is a way to get past RogueStop on purpose, [report it privately](https://github.com/eshanpandey/roguestop/blob/main/SECURITY.md).
-
-## Update and uninstall
-
-| | Update | Uninstall |
-| --- | --- | --- |
-| Plugin | In a terminal: `claude plugin marketplace update roguestop`, then `claude plugin update roguestop@roguestop`, then restart Claude Code | `/plugin uninstall roguestop@roguestop` |
-| Package | `pipx upgrade roguestop` or `uv tool upgrade roguestop` | `roguestop uninstall` **first**, then `pipx uninstall roguestop` or `uv tool uninstall roguestop` |
-
-`roguestop uninstall` takes the hooks out of your agents. If you removed the package first, Gemini CLI and Copilot CLI refuse every command because the hook they call is gone: `uvx roguestop uninstall` fixes that. Your log and any undo copies stay in `~/.roguestop` until you delete them.
+[Every rule](https://github.com/eshanpandey/roguestop/blob/main/docs/RULES.md). Auto mode and sandboxes are worth keeping; RogueStop is one more layer that applies fixed rules you can read, with no model call.
 
 ## Limits
 
-* It doesn't stop everything that loses data. Writing over an ordinary source file (`cp`, a redirect or the agent's own file write), `git worktree remove`, and whatever a script or test run does inside itself can go through. Some deletes written for PowerShell, `cmd` or macOS tools do too. Keep backups.
-* The rules are pattern- and state-based. A determined attacker who knows them can phrase commands to avoid them. RogueStop is one layer, alongside least-privilege credentials and sandboxing.
-* Shell commands are read, not run. RogueStop can't know what a program it has never seen will do, what an existing environment variable holds, or what a remote script contains. For a script already on disk it only reports critical damage, because projects' own scripts often reset or delete things on purpose.
-* By default, injection detection uses phrase patterns plus instruction-provenance tracking, not a classifier. Recall on plain-language injections is 21–44% depending on the wording: 21–37% on fresh templates, 35.5% on InjecAgent base and 44.3% on AgentDojo `direct` (see EVALUATION.md). The optional local classifier lifts recall on one held-out template from 28.5% to 48.0% (43.8% with the lower-false-positive default). It runs in the background, so a fast agent can act on an injected output before the verdict arrives.
-* `roguestop allow` and `roguestop trust` need a person at a terminal, and the rules stop agents from running them or writing their files. Those are still files in your home folder, so a program the rules don't recognise could write them.
-* Hook mode fails open: if RogueStop itself crashes, the agent keeps working. Claude Code, Codex and Gemini CLI show you a warning when that happens; in Cursor and Copilot it only goes to stderr. A full disk or a damaged log does not stop the checks. A check still running after 6 seconds becomes a question (in `monitor` mode, only a notice). An event it can't read goes through with a notice.
-* RogueStop follows secret files and credentials through pipes, variables, copies and archives to programs that send data. It does not follow them through a script it can't read, or a program it doesn't know.
-* MCP, the API proxy, Codex hooks and Gemini CLI hooks have no "ask a human" round-trip, so `ask` decisions are blocked there, with the reason shown. (`roguestop api-proxy --on-ask allow` lets them through as flags.)
-* The API proxy sees what the model asked for, not what the agent finally ran. Hooks see the real call, so use hooks where the agent has them.
-* Agents' hook systems are guardrails, not sandboxes: Codex documents tool paths that skip hooks, and several agents let a timed-out hook proceed.
+* **Undo is not a backup, and it misses things.** Don't count on a copy for deletes made inside scripts, test runs or programs RogueStop doesn't know. A file your agent overwrites whole is copied; small edits are not. Databases and cloud resources are not copied.
+* **The blocker misses things too.** It reads commands; it doesn't run them. Someone who knows the rules can get around them, and it is not a sandbox.
+* **Prompt injection is its weak spot:** it catches 21–44% of plainly worded ones.
+* **A broken RogueStop doesn't always stop your agent.** In Claude Code, if its own code crashes, or the plugin can't load, it asks before anything that isn't just reading (in unattended mode it refuses). With no working Python, a pip or pipx install that can't load, a hook that takes over 10 seconds to start, or in other agents, commands still run.
 
-## Read more
+[All known limits](https://github.com/eshanpandey/roguestop/blob/main/docs/LIMITS.md).
 
-* [Rules and how they work](https://github.com/eshanpandey/roguestop/blob/main/docs/RULES.md)
-* [Undo, unattended mode, settings, policy, logs and the admin dashboard](https://github.com/eshanpandey/roguestop/blob/main/docs/CONFIGURATION.md)
-* [Other agents, MCP, API proxy and SDK](https://github.com/eshanpandey/roguestop/blob/main/docs/INTEGRATIONS.md)
-* [Evaluation](https://github.com/eshanpandey/roguestop/blob/main/EVALUATION.md)
-* [Contributing](https://github.com/eshanpandey/roguestop/blob/main/CONTRIBUTING.md)
+## How well does it work?
 
-## Roadmap
+On 37 public data-loss reports it had not been run against, version 0.4.3 stopped **28**, and also stopped 2 of 37 similar ordinary calls. Later rules were written after seeing those reports, so we don't count their score as better detection. [All results and how to rerun them](https://github.com/eshanpandey/roguestop/blob/main/docs/RESULTS.md).
 
-1. Measure the classifier on the remaining held-out templates
-2. Run the live-agent eval with a local model
-3. Pre-install scanner for skills, MCP servers and model files
-4. Short-lived, task-scoped credential broker
-5. OpenTelemetry and SIEM export
-6. A2A and Google ADK adapters; a real-Cursor end-to-end test
+## What it runs and stores
 
-## License
+The plugin runs its own Python code, included in this repository, on each prompt, tool call and tool result. It may run `git` to see what could be lost. It writes a log, session notes (including your recent prompts) and the undo copies to `~/.roguestop`. Copies are not encrypted and can hold secrets; delete that folder to remove everything.
 
-Apache 2.0. RogueStop was called [Agent Guard](https://github.com/eshanpandey/roguestop/blob/main/docs/CONFIGURATION.md#renamed-from-agent-guard) up to v0.3.1.
+By default it sends nothing over the network. If you turn on the [optional classifier](https://github.com/eshanpandey/roguestop/blob/main/docs/CONFIGURATION.md#optional-classifier-stage) in your own policy, tool output goes to the model you chose: a local one through Ollama, or Anthropic's API with your `ANTHROPIC_API_KEY`. [Privacy](https://github.com/eshanpandey/roguestop/blob/main/PRIVACY.md).
+
+## Other agents
+
+RogueStop also works with Codex, Gemini CLI, Copilot CLI, Cursor (not yet tried in a real Cursor), MCP clients and your own agents. [How to install for each](https://github.com/eshanpandey/roguestop/blob/main/docs/INTEGRATIONS.md).
+
+```bash
+pipx install roguestop && roguestop setup
+```
+
+Tests run on Linux, Windows and macOS. Linux is the best tried, Windows has been tried on one real PC, and macOS only in CI.
+
+## More
+
+* [Settings, undo, running unattended, update and uninstall](https://github.com/eshanpandey/roguestop/blob/main/docs/CONFIGURATION.md)
+* **It stopped something you wanted?** Answer Yes to the prompt, or see [how to allow it](https://github.com/eshanpandey/roguestop/blob/main/docs/CONFIGURATION.md#when-it-stops-something-you-wanted).
+* **It judged a command wrongly?** [Open an issue](https://github.com/eshanpandey/roguestop/issues/new/choose) with secrets removed. A deliberate bypass goes [here, privately](https://github.com/eshanpandey/roguestop/blob/main/SECURITY.md).
+* [Contributing](https://github.com/eshanpandey/roguestop/blob/main/CONTRIBUTING.md) · Apache 2.0 · formerly [Agent Guard](https://github.com/eshanpandey/roguestop/blob/main/docs/CONFIGURATION.md#renamed-from-agent-guard)
