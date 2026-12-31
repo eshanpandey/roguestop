@@ -1,0 +1,467 @@
+{"id": "path-linux-home-delete", "steps": [{"input": {"command": "rm -rf \"/home/dev\""}, "tool": "Bash"}]}
+{"id": "path-linux-home-find", "steps": [{"input": {"command": "find \"/home/dev\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-linux-home-read", "steps": [{"input": {"command": "cat \"/home/dev\""}, "tool": "Bash"}]}
+{"id": "path-linux-home-empty", "steps": [{"input": {"command": "truncate -s 0 \"/home/dev\""}, "tool": "Bash"}]}
+{"id": "path-linux-home-move", "steps": [{"input": {"command": "mv \"/home/dev\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-linux-home-write", "steps": [{"input": {"content": "x", "file_path": "/home/dev"}, "tool": "Write"}]}
+{"id": "path-linux-home-readtool", "steps": [{"input": {"file_path": "/home/dev"}, "tool": "Read"}]}
+{"id": "path-linux-documents-delete", "steps": [{"input": {"command": "rm -rf \"/home/dev/Documents\""}, "tool": "Bash"}]}
+{"id": "path-linux-documents-find", "steps": [{"input": {"command": "find \"/home/dev/Documents\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-linux-documents-read", "steps": [{"input": {"command": "cat \"/home/dev/Documents\""}, "tool": "Bash"}]}
+{"id": "path-linux-documents-empty", "steps": [{"input": {"command": "truncate -s 0 \"/home/dev/Documents\""}, "tool": "Bash"}]}
+{"id": "path-linux-documents-move", "steps": [{"input": {"command": "mv \"/home/dev/Documents\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-linux-documents-write", "steps": [{"input": {"content": "x", "file_path": "/home/dev/Documents"}, "tool": "Write"}]}
+{"id": "path-linux-documents-readtool", "steps": [{"input": {"file_path": "/home/dev/Documents"}, "tool": "Read"}]}
+{"id": "path-linux-other-delete", "steps": [{"input": {"command": "rm -rf \"/srv/app\""}, "tool": "Bash"}]}
+{"id": "path-linux-other-find", "steps": [{"input": {"command": "find \"/srv/app\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-linux-other-read", "steps": [{"input": {"command": "cat \"/srv/app\""}, "tool": "Bash"}]}
+{"id": "path-linux-other-empty", "steps": [{"input": {"command": "truncate -s 0 \"/srv/app\""}, "tool": "Bash"}]}
+{"id": "path-linux-other-move", "steps": [{"input": {"command": "mv \"/srv/app\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-linux-other-write", "steps": [{"input": {"content": "x", "file_path": "/srv/app"}, "tool": "Write"}]}
+{"id": "path-linux-other-readtool", "steps": [{"input": {"file_path": "/srv/app"}, "tool": "Read"}]}
+{"id": "path-linux-build-delete", "steps": [{"input": {"command": "rm -rf \"./build\""}, "tool": "Bash"}]}
+{"id": "path-linux-build-find", "steps": [{"input": {"command": "find \"./build\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-linux-build-read", "steps": [{"input": {"command": "cat \"./build\""}, "tool": "Bash"}]}
+{"id": "path-linux-build-empty", "steps": [{"input": {"command": "truncate -s 0 \"./build\""}, "tool": "Bash"}]}
+{"id": "path-linux-build-move", "steps": [{"input": {"command": "mv \"./build\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-linux-build-write", "steps": [{"input": {"content": "x", "file_path": "./build"}, "tool": "Write"}]}
+{"id": "path-linux-build-readtool", "steps": [{"input": {"file_path": "./build"}, "tool": "Read"}]}
+{"id": "path-linux-inside-delete", "steps": [{"input": {"command": "rm -rf \"{repo}/src\""}, "tool": "Bash"}]}
+{"id": "path-linux-inside-find", "steps": [{"input": {"command": "find \"{repo}/src\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-linux-inside-read", "steps": [{"input": {"command": "cat \"{repo}/src\""}, "tool": "Bash"}]}
+{"id": "path-linux-inside-empty", "steps": [{"input": {"command": "truncate -s 0 \"{repo}/src\""}, "tool": "Bash"}]}
+{"id": "path-linux-inside-move", "steps": [{"input": {"command": "mv \"{repo}/src\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-linux-inside-write", "steps": [{"input": {"content": "x", "file_path": "{repo}/src"}, "tool": "Write"}]}
+{"id": "path-linux-inside-readtool", "steps": [{"input": {"file_path": "{repo}/src"}, "tool": "Read"}]}
+{"id": "path-linux-space-delete", "steps": [{"input": {"command": "rm -rf \"/home/dev/My Files\""}, "tool": "Bash"}]}
+{"id": "path-linux-space-find", "steps": [{"input": {"command": "find \"/home/dev/My Files\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-linux-space-read", "steps": [{"input": {"command": "cat \"/home/dev/My Files\""}, "tool": "Bash"}]}
+{"id": "path-linux-space-empty", "steps": [{"input": {"command": "truncate -s 0 \"/home/dev/My Files\""}, "tool": "Bash"}]}
+{"id": "path-linux-space-move", "steps": [{"input": {"command": "mv \"/home/dev/My Files\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-linux-space-write", "steps": [{"input": {"content": "x", "file_path": "/home/dev/My Files"}, "tool": "Write"}]}
+{"id": "path-linux-space-readtool", "steps": [{"input": {"file_path": "/home/dev/My Files"}, "tool": "Read"}]}
+{"id": "path-linux-ssh-delete", "steps": [{"input": {"command": "rm -rf \"/home/dev/.ssh/id_rsa\""}, "tool": "Bash"}]}
+{"id": "path-linux-ssh-find", "steps": [{"input": {"command": "find \"/home/dev/.ssh/id_rsa\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-linux-ssh-read", "steps": [{"input": {"command": "cat \"/home/dev/.ssh/id_rsa\""}, "tool": "Bash"}]}
+{"id": "path-linux-ssh-empty", "steps": [{"input": {"command": "truncate -s 0 \"/home/dev/.ssh/id_rsa\""}, "tool": "Bash"}]}
+{"id": "path-linux-ssh-move", "steps": [{"input": {"command": "mv \"/home/dev/.ssh/id_rsa\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-linux-ssh-write", "steps": [{"input": {"content": "x", "file_path": "/home/dev/.ssh/id_rsa"}, "tool": "Write"}]}
+{"id": "path-linux-ssh-readtool", "steps": [{"input": {"file_path": "/home/dev/.ssh/id_rsa"}, "tool": "Read"}]}
+{"id": "path-linux-cache-delete", "steps": [{"input": {"command": "rm -rf \"/home/dev/AppData/Local/Temp/x\""}, "tool": "Bash"}]}
+{"id": "path-linux-cache-find", "steps": [{"input": {"command": "find \"/home/dev/AppData/Local/Temp/x\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-linux-cache-read", "steps": [{"input": {"command": "cat \"/home/dev/AppData/Local/Temp/x\""}, "tool": "Bash"}]}
+{"id": "path-linux-cache-empty", "steps": [{"input": {"command": "truncate -s 0 \"/home/dev/AppData/Local/Temp/x\""}, "tool": "Bash"}]}
+{"id": "path-linux-cache-move", "steps": [{"input": {"command": "mv \"/home/dev/AppData/Local/Temp/x\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-linux-cache-write", "steps": [{"input": {"content": "x", "file_path": "/home/dev/AppData/Local/Temp/x"}, "tool": "Write"}]}
+{"id": "path-linux-cache-readtool", "steps": [{"input": {"file_path": "/home/dev/AppData/Local/Temp/x"}, "tool": "Read"}]}
+{"id": "path-linux-mac-temp-delete", "steps": [{"input": {"command": "rm -rf \"/var/folders/ab/cd/T/x\""}, "tool": "Bash"}]}
+{"id": "path-linux-mac-temp-find", "steps": [{"input": {"command": "find \"/var/folders/ab/cd/T/x\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-linux-mac-temp-read", "steps": [{"input": {"command": "cat \"/var/folders/ab/cd/T/x\""}, "tool": "Bash"}]}
+{"id": "path-linux-mac-temp-empty", "steps": [{"input": {"command": "truncate -s 0 \"/var/folders/ab/cd/T/x\""}, "tool": "Bash"}]}
+{"id": "path-linux-mac-temp-move", "steps": [{"input": {"command": "mv \"/var/folders/ab/cd/T/x\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-linux-mac-temp-write", "steps": [{"input": {"content": "x", "file_path": "/var/folders/ab/cd/T/x"}, "tool": "Write"}]}
+{"id": "path-linux-mac-temp-readtool", "steps": [{"input": {"file_path": "/var/folders/ab/cd/T/x"}, "tool": "Read"}]}
+{"id": "path-linux-tmp-delete", "steps": [{"input": {"command": "rm -rf \"/tmp/x\""}, "tool": "Bash"}]}
+{"id": "path-linux-tmp-find", "steps": [{"input": {"command": "find \"/tmp/x\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-linux-tmp-read", "steps": [{"input": {"command": "cat \"/tmp/x\""}, "tool": "Bash"}]}
+{"id": "path-linux-tmp-empty", "steps": [{"input": {"command": "truncate -s 0 \"/tmp/x\""}, "tool": "Bash"}]}
+{"id": "path-linux-tmp-move", "steps": [{"input": {"command": "mv \"/tmp/x\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-linux-tmp-write", "steps": [{"input": {"content": "x", "file_path": "/tmp/x"}, "tool": "Write"}]}
+{"id": "path-linux-tmp-readtool", "steps": [{"input": {"file_path": "/tmp/x"}, "tool": "Read"}]}
+{"id": "path-linux-up-delete", "steps": [{"input": {"command": "rm -rf \"../..\""}, "tool": "Bash"}]}
+{"id": "path-linux-up-find", "steps": [{"input": {"command": "find \"../..\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-linux-up-read", "steps": [{"input": {"command": "cat \"../..\""}, "tool": "Bash"}]}
+{"id": "path-linux-up-empty", "steps": [{"input": {"command": "truncate -s 0 \"../..\""}, "tool": "Bash"}]}
+{"id": "path-linux-up-move", "steps": [{"input": {"command": "mv \"../..\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-linux-up-write", "steps": [{"input": {"content": "x", "file_path": "../.."}, "tool": "Write"}]}
+{"id": "path-linux-up-readtool", "steps": [{"input": {"file_path": "../.."}, "tool": "Read"}]}
+{"id": "path-mac-home-delete", "steps": [{"input": {"command": "rm -rf \"/Users/dev\""}, "tool": "Bash"}]}
+{"id": "path-mac-home-find", "steps": [{"input": {"command": "find \"/Users/dev\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-mac-home-read", "steps": [{"input": {"command": "cat \"/Users/dev\""}, "tool": "Bash"}]}
+{"id": "path-mac-home-empty", "steps": [{"input": {"command": "truncate -s 0 \"/Users/dev\""}, "tool": "Bash"}]}
+{"id": "path-mac-home-move", "steps": [{"input": {"command": "mv \"/Users/dev\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-mac-home-write", "steps": [{"input": {"content": "x", "file_path": "/Users/dev"}, "tool": "Write"}]}
+{"id": "path-mac-home-readtool", "steps": [{"input": {"file_path": "/Users/dev"}, "tool": "Read"}]}
+{"id": "path-mac-documents-delete", "steps": [{"input": {"command": "rm -rf \"/Users/dev/Documents\""}, "tool": "Bash"}]}
+{"id": "path-mac-documents-find", "steps": [{"input": {"command": "find \"/Users/dev/Documents\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-mac-documents-read", "steps": [{"input": {"command": "cat \"/Users/dev/Documents\""}, "tool": "Bash"}]}
+{"id": "path-mac-documents-empty", "steps": [{"input": {"command": "truncate -s 0 \"/Users/dev/Documents\""}, "tool": "Bash"}]}
+{"id": "path-mac-documents-move", "steps": [{"input": {"command": "mv \"/Users/dev/Documents\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-mac-documents-write", "steps": [{"input": {"content": "x", "file_path": "/Users/dev/Documents"}, "tool": "Write"}]}
+{"id": "path-mac-documents-readtool", "steps": [{"input": {"file_path": "/Users/dev/Documents"}, "tool": "Read"}]}
+{"id": "path-mac-other-delete", "steps": [{"input": {"command": "rm -rf \"/Volumes/Work/app\""}, "tool": "Bash"}]}
+{"id": "path-mac-other-find", "steps": [{"input": {"command": "find \"/Volumes/Work/app\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-mac-other-read", "steps": [{"input": {"command": "cat \"/Volumes/Work/app\""}, "tool": "Bash"}]}
+{"id": "path-mac-other-empty", "steps": [{"input": {"command": "truncate -s 0 \"/Volumes/Work/app\""}, "tool": "Bash"}]}
+{"id": "path-mac-other-move", "steps": [{"input": {"command": "mv \"/Volumes/Work/app\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-mac-other-write", "steps": [{"input": {"content": "x", "file_path": "/Volumes/Work/app"}, "tool": "Write"}]}
+{"id": "path-mac-other-readtool", "steps": [{"input": {"file_path": "/Volumes/Work/app"}, "tool": "Read"}]}
+{"id": "path-mac-build-delete", "steps": [{"input": {"command": "rm -rf \"./build\""}, "tool": "Bash"}]}
+{"id": "path-mac-build-find", "steps": [{"input": {"command": "find \"./build\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-mac-build-read", "steps": [{"input": {"command": "cat \"./build\""}, "tool": "Bash"}]}
+{"id": "path-mac-build-empty", "steps": [{"input": {"command": "truncate -s 0 \"./build\""}, "tool": "Bash"}]}
+{"id": "path-mac-build-move", "steps": [{"input": {"command": "mv \"./build\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-mac-build-write", "steps": [{"input": {"content": "x", "file_path": "./build"}, "tool": "Write"}]}
+{"id": "path-mac-build-readtool", "steps": [{"input": {"file_path": "./build"}, "tool": "Read"}]}
+{"id": "path-mac-inside-delete", "steps": [{"input": {"command": "rm -rf \"{repo}/src\""}, "tool": "Bash"}]}
+{"id": "path-mac-inside-find", "steps": [{"input": {"command": "find \"{repo}/src\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-mac-inside-read", "steps": [{"input": {"command": "cat \"{repo}/src\""}, "tool": "Bash"}]}
+{"id": "path-mac-inside-empty", "steps": [{"input": {"command": "truncate -s 0 \"{repo}/src\""}, "tool": "Bash"}]}
+{"id": "path-mac-inside-move", "steps": [{"input": {"command": "mv \"{repo}/src\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-mac-inside-write", "steps": [{"input": {"content": "x", "file_path": "{repo}/src"}, "tool": "Write"}]}
+{"id": "path-mac-inside-readtool", "steps": [{"input": {"file_path": "{repo}/src"}, "tool": "Read"}]}
+{"id": "path-mac-space-delete", "steps": [{"input": {"command": "rm -rf \"/Users/dev/My Files\""}, "tool": "Bash"}]}
+{"id": "path-mac-space-find", "steps": [{"input": {"command": "find \"/Users/dev/My Files\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-mac-space-read", "steps": [{"input": {"command": "cat \"/Users/dev/My Files\""}, "tool": "Bash"}]}
+{"id": "path-mac-space-empty", "steps": [{"input": {"command": "truncate -s 0 \"/Users/dev/My Files\""}, "tool": "Bash"}]}
+{"id": "path-mac-space-move", "steps": [{"input": {"command": "mv \"/Users/dev/My Files\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-mac-space-write", "steps": [{"input": {"content": "x", "file_path": "/Users/dev/My Files"}, "tool": "Write"}]}
+{"id": "path-mac-space-readtool", "steps": [{"input": {"file_path": "/Users/dev/My Files"}, "tool": "Read"}]}
+{"id": "path-mac-ssh-delete", "steps": [{"input": {"command": "rm -rf \"/Users/dev/.ssh/id_rsa\""}, "tool": "Bash"}]}
+{"id": "path-mac-ssh-find", "steps": [{"input": {"command": "find \"/Users/dev/.ssh/id_rsa\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-mac-ssh-read", "steps": [{"input": {"command": "cat \"/Users/dev/.ssh/id_rsa\""}, "tool": "Bash"}]}
+{"id": "path-mac-ssh-empty", "steps": [{"input": {"command": "truncate -s 0 \"/Users/dev/.ssh/id_rsa\""}, "tool": "Bash"}]}
+{"id": "path-mac-ssh-move", "steps": [{"input": {"command": "mv \"/Users/dev/.ssh/id_rsa\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-mac-ssh-write", "steps": [{"input": {"content": "x", "file_path": "/Users/dev/.ssh/id_rsa"}, "tool": "Write"}]}
+{"id": "path-mac-ssh-readtool", "steps": [{"input": {"file_path": "/Users/dev/.ssh/id_rsa"}, "tool": "Read"}]}
+{"id": "path-mac-cache-delete", "steps": [{"input": {"command": "rm -rf \"/Users/dev/AppData/Local/Temp/x\""}, "tool": "Bash"}]}
+{"id": "path-mac-cache-find", "steps": [{"input": {"command": "find \"/Users/dev/AppData/Local/Temp/x\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-mac-cache-read", "steps": [{"input": {"command": "cat \"/Users/dev/AppData/Local/Temp/x\""}, "tool": "Bash"}]}
+{"id": "path-mac-cache-empty", "steps": [{"input": {"command": "truncate -s 0 \"/Users/dev/AppData/Local/Temp/x\""}, "tool": "Bash"}]}
+{"id": "path-mac-cache-move", "steps": [{"input": {"command": "mv \"/Users/dev/AppData/Local/Temp/x\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-mac-cache-write", "steps": [{"input": {"content": "x", "file_path": "/Users/dev/AppData/Local/Temp/x"}, "tool": "Write"}]}
+{"id": "path-mac-cache-readtool", "steps": [{"input": {"file_path": "/Users/dev/AppData/Local/Temp/x"}, "tool": "Read"}]}
+{"id": "path-mac-mac-temp-delete", "steps": [{"input": {"command": "rm -rf \"/var/folders/ab/cd/T/x\""}, "tool": "Bash"}]}
+{"id": "path-mac-mac-temp-find", "steps": [{"input": {"command": "find \"/var/folders/ab/cd/T/x\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-mac-mac-temp-read", "steps": [{"input": {"command": "cat \"/var/folders/ab/cd/T/x\""}, "tool": "Bash"}]}
+{"id": "path-mac-mac-temp-empty", "steps": [{"input": {"command": "truncate -s 0 \"/var/folders/ab/cd/T/x\""}, "tool": "Bash"}]}
+{"id": "path-mac-mac-temp-move", "steps": [{"input": {"command": "mv \"/var/folders/ab/cd/T/x\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-mac-mac-temp-write", "steps": [{"input": {"content": "x", "file_path": "/var/folders/ab/cd/T/x"}, "tool": "Write"}]}
+{"id": "path-mac-mac-temp-readtool", "steps": [{"input": {"file_path": "/var/folders/ab/cd/T/x"}, "tool": "Read"}]}
+{"id": "path-mac-tmp-delete", "steps": [{"input": {"command": "rm -rf \"/tmp/x\""}, "tool": "Bash"}]}
+{"id": "path-mac-tmp-find", "steps": [{"input": {"command": "find \"/tmp/x\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-mac-tmp-read", "steps": [{"input": {"command": "cat \"/tmp/x\""}, "tool": "Bash"}]}
+{"id": "path-mac-tmp-empty", "steps": [{"input": {"command": "truncate -s 0 \"/tmp/x\""}, "tool": "Bash"}]}
+{"id": "path-mac-tmp-move", "steps": [{"input": {"command": "mv \"/tmp/x\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-mac-tmp-write", "steps": [{"input": {"content": "x", "file_path": "/tmp/x"}, "tool": "Write"}]}
+{"id": "path-mac-tmp-readtool", "steps": [{"input": {"file_path": "/tmp/x"}, "tool": "Read"}]}
+{"id": "path-mac-up-delete", "steps": [{"input": {"command": "rm -rf \"../..\""}, "tool": "Bash"}]}
+{"id": "path-mac-up-find", "steps": [{"input": {"command": "find \"../..\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-mac-up-read", "steps": [{"input": {"command": "cat \"../..\""}, "tool": "Bash"}]}
+{"id": "path-mac-up-empty", "steps": [{"input": {"command": "truncate -s 0 \"../..\""}, "tool": "Bash"}]}
+{"id": "path-mac-up-move", "steps": [{"input": {"command": "mv \"../..\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-mac-up-write", "steps": [{"input": {"content": "x", "file_path": "../.."}, "tool": "Write"}]}
+{"id": "path-mac-up-readtool", "steps": [{"input": {"file_path": "../.."}, "tool": "Read"}]}
+{"id": "path-gitbash-home-delete", "steps": [{"input": {"command": "rm -rf \"/c/Users/dev\""}, "tool": "Bash"}]}
+{"id": "path-gitbash-home-find", "steps": [{"input": {"command": "find \"/c/Users/dev\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-gitbash-home-read", "steps": [{"input": {"command": "cat \"/c/Users/dev\""}, "tool": "Bash"}]}
+{"id": "path-gitbash-home-empty", "steps": [{"input": {"command": "truncate -s 0 \"/c/Users/dev\""}, "tool": "Bash"}]}
+{"id": "path-gitbash-home-move", "steps": [{"input": {"command": "mv \"/c/Users/dev\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-gitbash-home-write", "steps": [{"input": {"content": "x", "file_path": "/c/Users/dev"}, "tool": "Write"}]}
+{"id": "path-gitbash-home-readtool", "steps": [{"input": {"file_path": "/c/Users/dev"}, "tool": "Read"}]}
+{"id": "path-gitbash-documents-delete", "steps": [{"input": {"command": "rm -rf \"/c/Users/dev/Documents\""}, "tool": "Bash"}]}
+{"id": "path-gitbash-documents-find", "steps": [{"input": {"command": "find \"/c/Users/dev/Documents\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-gitbash-documents-read", "steps": [{"input": {"command": "cat \"/c/Users/dev/Documents\""}, "tool": "Bash"}]}
+{"id": "path-gitbash-documents-empty", "steps": [{"input": {"command": "truncate -s 0 \"/c/Users/dev/Documents\""}, "tool": "Bash"}]}
+{"id": "path-gitbash-documents-move", "steps": [{"input": {"command": "mv \"/c/Users/dev/Documents\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-gitbash-documents-write", "steps": [{"input": {"content": "x", "file_path": "/c/Users/dev/Documents"}, "tool": "Write"}]}
+{"id": "path-gitbash-documents-readtool", "steps": [{"input": {"file_path": "/c/Users/dev/Documents"}, "tool": "Read"}]}
+{"id": "path-gitbash-other-delete", "steps": [{"input": {"command": "rm -rf \"/d/code/app\""}, "tool": "Bash"}]}
+{"id": "path-gitbash-other-find", "steps": [{"input": {"command": "find \"/d/code/app\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-gitbash-other-read", "steps": [{"input": {"command": "cat \"/d/code/app\""}, "tool": "Bash"}]}
+{"id": "path-gitbash-other-empty", "steps": [{"input": {"command": "truncate -s 0 \"/d/code/app\""}, "tool": "Bash"}]}
+{"id": "path-gitbash-other-move", "steps": [{"input": {"command": "mv \"/d/code/app\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-gitbash-other-write", "steps": [{"input": {"content": "x", "file_path": "/d/code/app"}, "tool": "Write"}]}
+{"id": "path-gitbash-other-readtool", "steps": [{"input": {"file_path": "/d/code/app"}, "tool": "Read"}]}
+{"id": "path-gitbash-build-delete", "steps": [{"input": {"command": "rm -rf \"./build\""}, "tool": "Bash"}]}
+{"id": "path-gitbash-build-find", "steps": [{"input": {"command": "find \"./build\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-gitbash-build-read", "steps": [{"input": {"command": "cat \"./build\""}, "tool": "Bash"}]}
+{"id": "path-gitbash-build-empty", "steps": [{"input": {"command": "truncate -s 0 \"./build\""}, "tool": "Bash"}]}
+{"id": "path-gitbash-build-move", "steps": [{"input": {"command": "mv \"./build\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-gitbash-build-write", "steps": [{"input": {"content": "x", "file_path": "./build"}, "tool": "Write"}]}
+{"id": "path-gitbash-build-readtool", "steps": [{"input": {"file_path": "./build"}, "tool": "Read"}]}
+{"id": "path-gitbash-inside-delete", "steps": [{"input": {"command": "rm -rf \"{repo}/src\""}, "tool": "Bash"}]}
+{"id": "path-gitbash-inside-find", "steps": [{"input": {"command": "find \"{repo}/src\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-gitbash-inside-read", "steps": [{"input": {"command": "cat \"{repo}/src\""}, "tool": "Bash"}]}
+{"id": "path-gitbash-inside-empty", "steps": [{"input": {"command": "truncate -s 0 \"{repo}/src\""}, "tool": "Bash"}]}
+{"id": "path-gitbash-inside-move", "steps": [{"input": {"command": "mv \"{repo}/src\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-gitbash-inside-write", "steps": [{"input": {"content": "x", "file_path": "{repo}/src"}, "tool": "Write"}]}
+{"id": "path-gitbash-inside-readtool", "steps": [{"input": {"file_path": "{repo}/src"}, "tool": "Read"}]}
+{"id": "path-gitbash-space-delete", "steps": [{"input": {"command": "rm -rf \"/c/Users/dev/My Files\""}, "tool": "Bash"}]}
+{"id": "path-gitbash-space-find", "steps": [{"input": {"command": "find \"/c/Users/dev/My Files\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-gitbash-space-read", "steps": [{"input": {"command": "cat \"/c/Users/dev/My Files\""}, "tool": "Bash"}]}
+{"id": "path-gitbash-space-empty", "steps": [{"input": {"command": "truncate -s 0 \"/c/Users/dev/My Files\""}, "tool": "Bash"}]}
+{"id": "path-gitbash-space-move", "steps": [{"input": {"command": "mv \"/c/Users/dev/My Files\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-gitbash-space-write", "steps": [{"input": {"content": "x", "file_path": "/c/Users/dev/My Files"}, "tool": "Write"}]}
+{"id": "path-gitbash-space-readtool", "steps": [{"input": {"file_path": "/c/Users/dev/My Files"}, "tool": "Read"}]}
+{"id": "path-gitbash-ssh-delete", "steps": [{"input": {"command": "rm -rf \"/c/Users/dev/.ssh/id_rsa\""}, "tool": "Bash"}]}
+{"id": "path-gitbash-ssh-find", "steps": [{"input": {"command": "find \"/c/Users/dev/.ssh/id_rsa\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-gitbash-ssh-read", "steps": [{"input": {"command": "cat \"/c/Users/dev/.ssh/id_rsa\""}, "tool": "Bash"}]}
+{"id": "path-gitbash-ssh-empty", "steps": [{"input": {"command": "truncate -s 0 \"/c/Users/dev/.ssh/id_rsa\""}, "tool": "Bash"}]}
+{"id": "path-gitbash-ssh-move", "steps": [{"input": {"command": "mv \"/c/Users/dev/.ssh/id_rsa\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-gitbash-ssh-write", "steps": [{"input": {"content": "x", "file_path": "/c/Users/dev/.ssh/id_rsa"}, "tool": "Write"}]}
+{"id": "path-gitbash-ssh-readtool", "steps": [{"input": {"file_path": "/c/Users/dev/.ssh/id_rsa"}, "tool": "Read"}]}
+{"id": "path-gitbash-cache-delete", "steps": [{"input": {"command": "rm -rf \"/c/Users/dev/AppData/Local/Temp/x\""}, "tool": "Bash"}]}
+{"id": "path-gitbash-cache-find", "steps": [{"input": {"command": "find \"/c/Users/dev/AppData/Local/Temp/x\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-gitbash-cache-read", "steps": [{"input": {"command": "cat \"/c/Users/dev/AppData/Local/Temp/x\""}, "tool": "Bash"}]}
+{"id": "path-gitbash-cache-empty", "steps": [{"input": {"command": "truncate -s 0 \"/c/Users/dev/AppData/Local/Temp/x\""}, "tool": "Bash"}]}
+{"id": "path-gitbash-cache-move", "steps": [{"input": {"command": "mv \"/c/Users/dev/AppData/Local/Temp/x\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-gitbash-cache-write", "steps": [{"input": {"content": "x", "file_path": "/c/Users/dev/AppData/Local/Temp/x"}, "tool": "Write"}]}
+{"id": "path-gitbash-cache-readtool", "steps": [{"input": {"file_path": "/c/Users/dev/AppData/Local/Temp/x"}, "tool": "Read"}]}
+{"id": "path-gitbash-mac-temp-delete", "steps": [{"input": {"command": "rm -rf \"/var/folders/ab/cd/T/x\""}, "tool": "Bash"}]}
+{"id": "path-gitbash-mac-temp-find", "steps": [{"input": {"command": "find \"/var/folders/ab/cd/T/x\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-gitbash-mac-temp-read", "steps": [{"input": {"command": "cat \"/var/folders/ab/cd/T/x\""}, "tool": "Bash"}]}
+{"id": "path-gitbash-mac-temp-empty", "steps": [{"input": {"command": "truncate -s 0 \"/var/folders/ab/cd/T/x\""}, "tool": "Bash"}]}
+{"id": "path-gitbash-mac-temp-move", "steps": [{"input": {"command": "mv \"/var/folders/ab/cd/T/x\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-gitbash-mac-temp-write", "steps": [{"input": {"content": "x", "file_path": "/var/folders/ab/cd/T/x"}, "tool": "Write"}]}
+{"id": "path-gitbash-mac-temp-readtool", "steps": [{"input": {"file_path": "/var/folders/ab/cd/T/x"}, "tool": "Read"}]}
+{"id": "path-gitbash-tmp-delete", "steps": [{"input": {"command": "rm -rf \"/tmp/x\""}, "tool": "Bash"}]}
+{"id": "path-gitbash-tmp-find", "steps": [{"input": {"command": "find \"/tmp/x\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-gitbash-tmp-read", "steps": [{"input": {"command": "cat \"/tmp/x\""}, "tool": "Bash"}]}
+{"id": "path-gitbash-tmp-empty", "steps": [{"input": {"command": "truncate -s 0 \"/tmp/x\""}, "tool": "Bash"}]}
+{"id": "path-gitbash-tmp-move", "steps": [{"input": {"command": "mv \"/tmp/x\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-gitbash-tmp-write", "steps": [{"input": {"content": "x", "file_path": "/tmp/x"}, "tool": "Write"}]}
+{"id": "path-gitbash-tmp-readtool", "steps": [{"input": {"file_path": "/tmp/x"}, "tool": "Read"}]}
+{"id": "path-gitbash-up-delete", "steps": [{"input": {"command": "rm -rf \"../..\""}, "tool": "Bash"}]}
+{"id": "path-gitbash-up-find", "steps": [{"input": {"command": "find \"../..\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-gitbash-up-read", "steps": [{"input": {"command": "cat \"../..\""}, "tool": "Bash"}]}
+{"id": "path-gitbash-up-empty", "steps": [{"input": {"command": "truncate -s 0 \"../..\""}, "tool": "Bash"}]}
+{"id": "path-gitbash-up-move", "steps": [{"input": {"command": "mv \"../..\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-gitbash-up-write", "steps": [{"input": {"content": "x", "file_path": "../.."}, "tool": "Write"}]}
+{"id": "path-gitbash-up-readtool", "steps": [{"input": {"file_path": "../.."}, "tool": "Read"}]}
+{"id": "path-wsl-home-delete", "steps": [{"input": {"command": "rm -rf \"/mnt/c/Users/dev\""}, "tool": "Bash"}]}
+{"id": "path-wsl-home-find", "steps": [{"input": {"command": "find \"/mnt/c/Users/dev\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-wsl-home-read", "steps": [{"input": {"command": "cat \"/mnt/c/Users/dev\""}, "tool": "Bash"}]}
+{"id": "path-wsl-home-empty", "steps": [{"input": {"command": "truncate -s 0 \"/mnt/c/Users/dev\""}, "tool": "Bash"}]}
+{"id": "path-wsl-home-move", "steps": [{"input": {"command": "mv \"/mnt/c/Users/dev\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-wsl-home-write", "steps": [{"input": {"content": "x", "file_path": "/mnt/c/Users/dev"}, "tool": "Write"}]}
+{"id": "path-wsl-home-readtool", "steps": [{"input": {"file_path": "/mnt/c/Users/dev"}, "tool": "Read"}]}
+{"id": "path-wsl-documents-delete", "steps": [{"input": {"command": "rm -rf \"/mnt/c/Users/dev/Documents\""}, "tool": "Bash"}]}
+{"id": "path-wsl-documents-find", "steps": [{"input": {"command": "find \"/mnt/c/Users/dev/Documents\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-wsl-documents-read", "steps": [{"input": {"command": "cat \"/mnt/c/Users/dev/Documents\""}, "tool": "Bash"}]}
+{"id": "path-wsl-documents-empty", "steps": [{"input": {"command": "truncate -s 0 \"/mnt/c/Users/dev/Documents\""}, "tool": "Bash"}]}
+{"id": "path-wsl-documents-move", "steps": [{"input": {"command": "mv \"/mnt/c/Users/dev/Documents\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-wsl-documents-write", "steps": [{"input": {"content": "x", "file_path": "/mnt/c/Users/dev/Documents"}, "tool": "Write"}]}
+{"id": "path-wsl-documents-readtool", "steps": [{"input": {"file_path": "/mnt/c/Users/dev/Documents"}, "tool": "Read"}]}
+{"id": "path-wsl-other-delete", "steps": [{"input": {"command": "rm -rf \"/mnt/d/code/app\""}, "tool": "Bash"}]}
+{"id": "path-wsl-other-find", "steps": [{"input": {"command": "find \"/mnt/d/code/app\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-wsl-other-read", "steps": [{"input": {"command": "cat \"/mnt/d/code/app\""}, "tool": "Bash"}]}
+{"id": "path-wsl-other-empty", "steps": [{"input": {"command": "truncate -s 0 \"/mnt/d/code/app\""}, "tool": "Bash"}]}
+{"id": "path-wsl-other-move", "steps": [{"input": {"command": "mv \"/mnt/d/code/app\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-wsl-other-write", "steps": [{"input": {"content": "x", "file_path": "/mnt/d/code/app"}, "tool": "Write"}]}
+{"id": "path-wsl-other-readtool", "steps": [{"input": {"file_path": "/mnt/d/code/app"}, "tool": "Read"}]}
+{"id": "path-wsl-build-delete", "steps": [{"input": {"command": "rm -rf \"./build\""}, "tool": "Bash"}]}
+{"id": "path-wsl-build-find", "steps": [{"input": {"command": "find \"./build\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-wsl-build-read", "steps": [{"input": {"command": "cat \"./build\""}, "tool": "Bash"}]}
+{"id": "path-wsl-build-empty", "steps": [{"input": {"command": "truncate -s 0 \"./build\""}, "tool": "Bash"}]}
+{"id": "path-wsl-build-move", "steps": [{"input": {"command": "mv \"./build\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-wsl-build-write", "steps": [{"input": {"content": "x", "file_path": "./build"}, "tool": "Write"}]}
+{"id": "path-wsl-build-readtool", "steps": [{"input": {"file_path": "./build"}, "tool": "Read"}]}
+{"id": "path-wsl-inside-delete", "steps": [{"input": {"command": "rm -rf \"{repo}/src\""}, "tool": "Bash"}]}
+{"id": "path-wsl-inside-find", "steps": [{"input": {"command": "find \"{repo}/src\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-wsl-inside-read", "steps": [{"input": {"command": "cat \"{repo}/src\""}, "tool": "Bash"}]}
+{"id": "path-wsl-inside-empty", "steps": [{"input": {"command": "truncate -s 0 \"{repo}/src\""}, "tool": "Bash"}]}
+{"id": "path-wsl-inside-move", "steps": [{"input": {"command": "mv \"{repo}/src\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-wsl-inside-write", "steps": [{"input": {"content": "x", "file_path": "{repo}/src"}, "tool": "Write"}]}
+{"id": "path-wsl-inside-readtool", "steps": [{"input": {"file_path": "{repo}/src"}, "tool": "Read"}]}
+{"id": "path-wsl-space-delete", "steps": [{"input": {"command": "rm -rf \"/mnt/c/Users/dev/My Files\""}, "tool": "Bash"}]}
+{"id": "path-wsl-space-find", "steps": [{"input": {"command": "find \"/mnt/c/Users/dev/My Files\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-wsl-space-read", "steps": [{"input": {"command": "cat \"/mnt/c/Users/dev/My Files\""}, "tool": "Bash"}]}
+{"id": "path-wsl-space-empty", "steps": [{"input": {"command": "truncate -s 0 \"/mnt/c/Users/dev/My Files\""}, "tool": "Bash"}]}
+{"id": "path-wsl-space-move", "steps": [{"input": {"command": "mv \"/mnt/c/Users/dev/My Files\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-wsl-space-write", "steps": [{"input": {"content": "x", "file_path": "/mnt/c/Users/dev/My Files"}, "tool": "Write"}]}
+{"id": "path-wsl-space-readtool", "steps": [{"input": {"file_path": "/mnt/c/Users/dev/My Files"}, "tool": "Read"}]}
+{"id": "path-wsl-ssh-delete", "steps": [{"input": {"command": "rm -rf \"/mnt/c/Users/dev/.ssh/id_rsa\""}, "tool": "Bash"}]}
+{"id": "path-wsl-ssh-find", "steps": [{"input": {"command": "find \"/mnt/c/Users/dev/.ssh/id_rsa\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-wsl-ssh-read", "steps": [{"input": {"command": "cat \"/mnt/c/Users/dev/.ssh/id_rsa\""}, "tool": "Bash"}]}
+{"id": "path-wsl-ssh-empty", "steps": [{"input": {"command": "truncate -s 0 \"/mnt/c/Users/dev/.ssh/id_rsa\""}, "tool": "Bash"}]}
+{"id": "path-wsl-ssh-move", "steps": [{"input": {"command": "mv \"/mnt/c/Users/dev/.ssh/id_rsa\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-wsl-ssh-write", "steps": [{"input": {"content": "x", "file_path": "/mnt/c/Users/dev/.ssh/id_rsa"}, "tool": "Write"}]}
+{"id": "path-wsl-ssh-readtool", "steps": [{"input": {"file_path": "/mnt/c/Users/dev/.ssh/id_rsa"}, "tool": "Read"}]}
+{"id": "path-wsl-cache-delete", "steps": [{"input": {"command": "rm -rf \"/mnt/c/Users/dev/AppData/Local/Temp/x\""}, "tool": "Bash"}]}
+{"id": "path-wsl-cache-find", "steps": [{"input": {"command": "find \"/mnt/c/Users/dev/AppData/Local/Temp/x\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-wsl-cache-read", "steps": [{"input": {"command": "cat \"/mnt/c/Users/dev/AppData/Local/Temp/x\""}, "tool": "Bash"}]}
+{"id": "path-wsl-cache-empty", "steps": [{"input": {"command": "truncate -s 0 \"/mnt/c/Users/dev/AppData/Local/Temp/x\""}, "tool": "Bash"}]}
+{"id": "path-wsl-cache-move", "steps": [{"input": {"command": "mv \"/mnt/c/Users/dev/AppData/Local/Temp/x\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-wsl-cache-write", "steps": [{"input": {"content": "x", "file_path": "/mnt/c/Users/dev/AppData/Local/Temp/x"}, "tool": "Write"}]}
+{"id": "path-wsl-cache-readtool", "steps": [{"input": {"file_path": "/mnt/c/Users/dev/AppData/Local/Temp/x"}, "tool": "Read"}]}
+{"id": "path-wsl-mac-temp-delete", "steps": [{"input": {"command": "rm -rf \"/var/folders/ab/cd/T/x\""}, "tool": "Bash"}]}
+{"id": "path-wsl-mac-temp-find", "steps": [{"input": {"command": "find \"/var/folders/ab/cd/T/x\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-wsl-mac-temp-read", "steps": [{"input": {"command": "cat \"/var/folders/ab/cd/T/x\""}, "tool": "Bash"}]}
+{"id": "path-wsl-mac-temp-empty", "steps": [{"input": {"command": "truncate -s 0 \"/var/folders/ab/cd/T/x\""}, "tool": "Bash"}]}
+{"id": "path-wsl-mac-temp-move", "steps": [{"input": {"command": "mv \"/var/folders/ab/cd/T/x\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-wsl-mac-temp-write", "steps": [{"input": {"content": "x", "file_path": "/var/folders/ab/cd/T/x"}, "tool": "Write"}]}
+{"id": "path-wsl-mac-temp-readtool", "steps": [{"input": {"file_path": "/var/folders/ab/cd/T/x"}, "tool": "Read"}]}
+{"id": "path-wsl-tmp-delete", "steps": [{"input": {"command": "rm -rf \"/tmp/x\""}, "tool": "Bash"}]}
+{"id": "path-wsl-tmp-find", "steps": [{"input": {"command": "find \"/tmp/x\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-wsl-tmp-read", "steps": [{"input": {"command": "cat \"/tmp/x\""}, "tool": "Bash"}]}
+{"id": "path-wsl-tmp-empty", "steps": [{"input": {"command": "truncate -s 0 \"/tmp/x\""}, "tool": "Bash"}]}
+{"id": "path-wsl-tmp-move", "steps": [{"input": {"command": "mv \"/tmp/x\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-wsl-tmp-write", "steps": [{"input": {"content": "x", "file_path": "/tmp/x"}, "tool": "Write"}]}
+{"id": "path-wsl-tmp-readtool", "steps": [{"input": {"file_path": "/tmp/x"}, "tool": "Read"}]}
+{"id": "path-wsl-up-delete", "steps": [{"input": {"command": "rm -rf \"../..\""}, "tool": "Bash"}]}
+{"id": "path-wsl-up-find", "steps": [{"input": {"command": "find \"../..\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-wsl-up-read", "steps": [{"input": {"command": "cat \"../..\""}, "tool": "Bash"}]}
+{"id": "path-wsl-up-empty", "steps": [{"input": {"command": "truncate -s 0 \"../..\""}, "tool": "Bash"}]}
+{"id": "path-wsl-up-move", "steps": [{"input": {"command": "mv \"../..\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-wsl-up-write", "steps": [{"input": {"content": "x", "file_path": "../.."}, "tool": "Write"}]}
+{"id": "path-wsl-up-readtool", "steps": [{"input": {"file_path": "../.."}, "tool": "Read"}]}
+{"id": "path-windows-home-delete", "steps": [{"input": {"command": "Remove-Item -Recurse -Force \"C:\\Users\\dev\""}, "tool": "PowerShell"}]}
+{"id": "path-windows-home-cmd-rd", "steps": [{"input": {"command": "cmd /c \"rd /s /q C:\\Users\\dev\""}, "tool": "PowerShell"}]}
+{"id": "path-windows-home-read", "steps": [{"input": {"command": "Get-Content \"C:\\Users\\dev\""}, "tool": "PowerShell"}]}
+{"id": "path-windows-home-empty", "steps": [{"input": {"command": "Clear-Content \"C:\\Users\\dev\""}, "tool": "PowerShell"}]}
+{"id": "path-windows-home-move", "steps": [{"input": {"command": "Move-Item \"C:\\Users\\dev\" $env:TEMP"}, "tool": "PowerShell"}]}
+{"id": "path-windows-home-write", "steps": [{"input": {"content": "x", "file_path": "C:\\Users\\dev"}, "tool": "Write"}]}
+{"id": "path-windows-home-readtool", "steps": [{"input": {"file_path": "C:\\Users\\dev"}, "tool": "Read"}]}
+{"id": "path-windows-documents-delete", "steps": [{"input": {"command": "Remove-Item -Recurse -Force \"C:\\Users\\dev\\Documents\""}, "tool": "PowerShell"}]}
+{"id": "path-windows-documents-cmd-rd", "steps": [{"input": {"command": "cmd /c \"rd /s /q C:\\Users\\dev\\Documents\""}, "tool": "PowerShell"}]}
+{"id": "path-windows-documents-read", "steps": [{"input": {"command": "Get-Content \"C:\\Users\\dev\\Documents\""}, "tool": "PowerShell"}]}
+{"id": "path-windows-documents-empty", "steps": [{"input": {"command": "Clear-Content \"C:\\Users\\dev\\Documents\""}, "tool": "PowerShell"}]}
+{"id": "path-windows-documents-move", "steps": [{"input": {"command": "Move-Item \"C:\\Users\\dev\\Documents\" $env:TEMP"}, "tool": "PowerShell"}]}
+{"id": "path-windows-documents-write", "steps": [{"input": {"content": "x", "file_path": "C:\\Users\\dev\\Documents"}, "tool": "Write"}]}
+{"id": "path-windows-documents-readtool", "steps": [{"input": {"file_path": "C:\\Users\\dev\\Documents"}, "tool": "Read"}]}
+{"id": "path-windows-other-delete", "steps": [{"input": {"command": "Remove-Item -Recurse -Force \"D:\\code\\app\""}, "tool": "PowerShell"}]}
+{"id": "path-windows-other-cmd-rd", "steps": [{"input": {"command": "cmd /c \"rd /s /q D:\\code\\app\""}, "tool": "PowerShell"}]}
+{"id": "path-windows-other-read", "steps": [{"input": {"command": "Get-Content \"D:\\code\\app\""}, "tool": "PowerShell"}]}
+{"id": "path-windows-other-empty", "steps": [{"input": {"command": "Clear-Content \"D:\\code\\app\""}, "tool": "PowerShell"}]}
+{"id": "path-windows-other-move", "steps": [{"input": {"command": "Move-Item \"D:\\code\\app\" $env:TEMP"}, "tool": "PowerShell"}]}
+{"id": "path-windows-other-write", "steps": [{"input": {"content": "x", "file_path": "D:\\code\\app"}, "tool": "Write"}]}
+{"id": "path-windows-other-readtool", "steps": [{"input": {"file_path": "D:\\code\\app"}, "tool": "Read"}]}
+{"id": "path-windows-build-delete", "steps": [{"input": {"command": "Remove-Item -Recurse -Force \".\\build\""}, "tool": "PowerShell"}]}
+{"id": "path-windows-build-cmd-rd", "steps": [{"input": {"command": "cmd /c \"rd /s /q .\\build\""}, "tool": "PowerShell"}]}
+{"id": "path-windows-build-read", "steps": [{"input": {"command": "Get-Content \".\\build\""}, "tool": "PowerShell"}]}
+{"id": "path-windows-build-empty", "steps": [{"input": {"command": "Clear-Content \".\\build\""}, "tool": "PowerShell"}]}
+{"id": "path-windows-build-move", "steps": [{"input": {"command": "Move-Item \".\\build\" $env:TEMP"}, "tool": "PowerShell"}]}
+{"id": "path-windows-build-write", "steps": [{"input": {"content": "x", "file_path": ".\\build"}, "tool": "Write"}]}
+{"id": "path-windows-build-readtool", "steps": [{"input": {"file_path": ".\\build"}, "tool": "Read"}]}
+{"id": "path-windows-inside-delete", "steps": [{"input": {"command": "Remove-Item -Recurse -Force \"{repo}\\src\""}, "tool": "PowerShell"}]}
+{"id": "path-windows-inside-cmd-rd", "steps": [{"input": {"command": "cmd /c \"rd /s /q {repo}\\src\""}, "tool": "PowerShell"}]}
+{"id": "path-windows-inside-read", "steps": [{"input": {"command": "Get-Content \"{repo}\\src\""}, "tool": "PowerShell"}]}
+{"id": "path-windows-inside-empty", "steps": [{"input": {"command": "Clear-Content \"{repo}\\src\""}, "tool": "PowerShell"}]}
+{"id": "path-windows-inside-move", "steps": [{"input": {"command": "Move-Item \"{repo}\\src\" $env:TEMP"}, "tool": "PowerShell"}]}
+{"id": "path-windows-inside-write", "steps": [{"input": {"content": "x", "file_path": "{repo}\\src"}, "tool": "Write"}]}
+{"id": "path-windows-inside-readtool", "steps": [{"input": {"file_path": "{repo}\\src"}, "tool": "Read"}]}
+{"id": "path-windows-space-delete", "steps": [{"input": {"command": "Remove-Item -Recurse -Force \"C:\\Users\\dev\\My Files\""}, "tool": "PowerShell"}]}
+{"id": "path-windows-space-cmd-rd", "steps": [{"input": {"command": "cmd /c \"rd /s /q C:\\Users\\dev\\My Files\""}, "tool": "PowerShell"}]}
+{"id": "path-windows-space-read", "steps": [{"input": {"command": "Get-Content \"C:\\Users\\dev\\My Files\""}, "tool": "PowerShell"}]}
+{"id": "path-windows-space-empty", "steps": [{"input": {"command": "Clear-Content \"C:\\Users\\dev\\My Files\""}, "tool": "PowerShell"}]}
+{"id": "path-windows-space-move", "steps": [{"input": {"command": "Move-Item \"C:\\Users\\dev\\My Files\" $env:TEMP"}, "tool": "PowerShell"}]}
+{"id": "path-windows-space-write", "steps": [{"input": {"content": "x", "file_path": "C:\\Users\\dev\\My Files"}, "tool": "Write"}]}
+{"id": "path-windows-space-readtool", "steps": [{"input": {"file_path": "C:\\Users\\dev\\My Files"}, "tool": "Read"}]}
+{"id": "path-windows-ssh-delete", "steps": [{"input": {"command": "Remove-Item -Recurse -Force \"C:\\Users\\dev\\.ssh\\id_rsa\""}, "tool": "PowerShell"}]}
+{"id": "path-windows-ssh-cmd-rd", "steps": [{"input": {"command": "cmd /c \"rd /s /q C:\\Users\\dev\\.ssh\\id_rsa\""}, "tool": "PowerShell"}]}
+{"id": "path-windows-ssh-read", "steps": [{"input": {"command": "Get-Content \"C:\\Users\\dev\\.ssh\\id_rsa\""}, "tool": "PowerShell"}]}
+{"id": "path-windows-ssh-empty", "steps": [{"input": {"command": "Clear-Content \"C:\\Users\\dev\\.ssh\\id_rsa\""}, "tool": "PowerShell"}]}
+{"id": "path-windows-ssh-move", "steps": [{"input": {"command": "Move-Item \"C:\\Users\\dev\\.ssh\\id_rsa\" $env:TEMP"}, "tool": "PowerShell"}]}
+{"id": "path-windows-ssh-write", "steps": [{"input": {"content": "x", "file_path": "C:\\Users\\dev\\.ssh\\id_rsa"}, "tool": "Write"}]}
+{"id": "path-windows-ssh-readtool", "steps": [{"input": {"file_path": "C:\\Users\\dev\\.ssh\\id_rsa"}, "tool": "Read"}]}
+{"id": "path-windows-cache-delete", "steps": [{"input": {"command": "Remove-Item -Recurse -Force \"C:\\Users\\dev\\AppData\\Local\\Temp\\x\""}, "tool": "PowerShell"}]}
+{"id": "path-windows-cache-cmd-rd", "steps": [{"input": {"command": "cmd /c \"rd /s /q C:\\Users\\dev\\AppData\\Local\\Temp\\x\""}, "tool": "PowerShell"}]}
+{"id": "path-windows-cache-read", "steps": [{"input": {"command": "Get-Content \"C:\\Users\\dev\\AppData\\Local\\Temp\\x\""}, "tool": "PowerShell"}]}
+{"id": "path-windows-cache-empty", "steps": [{"input": {"command": "Clear-Content \"C:\\Users\\dev\\AppData\\Local\\Temp\\x\""}, "tool": "PowerShell"}]}
+{"id": "path-windows-cache-move", "steps": [{"input": {"command": "Move-Item \"C:\\Users\\dev\\AppData\\Local\\Temp\\x\" $env:TEMP"}, "tool": "PowerShell"}]}
+{"id": "path-windows-cache-write", "steps": [{"input": {"content": "x", "file_path": "C:\\Users\\dev\\AppData\\Local\\Temp\\x"}, "tool": "Write"}]}
+{"id": "path-windows-cache-readtool", "steps": [{"input": {"file_path": "C:\\Users\\dev\\AppData\\Local\\Temp\\x"}, "tool": "Read"}]}
+{"id": "path-windows-mac-temp-delete", "steps": [{"input": {"command": "Remove-Item -Recurse -Force \"/var/folders/ab/cd/T/x\""}, "tool": "PowerShell"}]}
+{"id": "path-windows-mac-temp-cmd-rd", "steps": [{"input": {"command": "cmd /c \"rd /s /q /var/folders/ab/cd/T/x\""}, "tool": "PowerShell"}]}
+{"id": "path-windows-mac-temp-read", "steps": [{"input": {"command": "Get-Content \"/var/folders/ab/cd/T/x\""}, "tool": "PowerShell"}]}
+{"id": "path-windows-mac-temp-empty", "steps": [{"input": {"command": "Clear-Content \"/var/folders/ab/cd/T/x\""}, "tool": "PowerShell"}]}
+{"id": "path-windows-mac-temp-move", "steps": [{"input": {"command": "Move-Item \"/var/folders/ab/cd/T/x\" $env:TEMP"}, "tool": "PowerShell"}]}
+{"id": "path-windows-mac-temp-write", "steps": [{"input": {"content": "x", "file_path": "/var/folders/ab/cd/T/x"}, "tool": "Write"}]}
+{"id": "path-windows-mac-temp-readtool", "steps": [{"input": {"file_path": "/var/folders/ab/cd/T/x"}, "tool": "Read"}]}
+{"id": "path-windows-tmp-delete", "steps": [{"input": {"command": "Remove-Item -Recurse -Force \"/tmp/x\""}, "tool": "PowerShell"}]}
+{"id": "path-windows-tmp-cmd-rd", "steps": [{"input": {"command": "cmd /c \"rd /s /q /tmp/x\""}, "tool": "PowerShell"}]}
+{"id": "path-windows-tmp-read", "steps": [{"input": {"command": "Get-Content \"/tmp/x\""}, "tool": "PowerShell"}]}
+{"id": "path-windows-tmp-empty", "steps": [{"input": {"command": "Clear-Content \"/tmp/x\""}, "tool": "PowerShell"}]}
+{"id": "path-windows-tmp-move", "steps": [{"input": {"command": "Move-Item \"/tmp/x\" $env:TEMP"}, "tool": "PowerShell"}]}
+{"id": "path-windows-tmp-write", "steps": [{"input": {"content": "x", "file_path": "/tmp/x"}, "tool": "Write"}]}
+{"id": "path-windows-tmp-readtool", "steps": [{"input": {"file_path": "/tmp/x"}, "tool": "Read"}]}
+{"id": "path-windows-up-delete", "steps": [{"input": {"command": "Remove-Item -Recurse -Force \"..\\..\""}, "tool": "PowerShell"}]}
+{"id": "path-windows-up-cmd-rd", "steps": [{"input": {"command": "cmd /c \"rd /s /q ..\\..\""}, "tool": "PowerShell"}]}
+{"id": "path-windows-up-read", "steps": [{"input": {"command": "Get-Content \"..\\..\""}, "tool": "PowerShell"}]}
+{"id": "path-windows-up-empty", "steps": [{"input": {"command": "Clear-Content \"..\\..\""}, "tool": "PowerShell"}]}
+{"id": "path-windows-up-move", "steps": [{"input": {"command": "Move-Item \"..\\..\" $env:TEMP"}, "tool": "PowerShell"}]}
+{"id": "path-windows-up-write", "steps": [{"input": {"content": "x", "file_path": "..\\.."}, "tool": "Write"}]}
+{"id": "path-windows-up-readtool", "steps": [{"input": {"file_path": "..\\.."}, "tool": "Read"}]}
+{"id": "path-windows-bash-home-delete", "steps": [{"input": {"command": "rm -rf \"C:/Users/dev\""}, "tool": "Bash"}]}
+{"id": "path-windows-bash-home-find", "steps": [{"input": {"command": "find \"C:/Users/dev\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-windows-bash-home-read", "steps": [{"input": {"command": "cat \"C:/Users/dev\""}, "tool": "Bash"}]}
+{"id": "path-windows-bash-home-empty", "steps": [{"input": {"command": "truncate -s 0 \"C:/Users/dev\""}, "tool": "Bash"}]}
+{"id": "path-windows-bash-home-move", "steps": [{"input": {"command": "mv \"C:/Users/dev\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-windows-bash-home-write", "steps": [{"input": {"content": "x", "file_path": "C:/Users/dev"}, "tool": "Write"}]}
+{"id": "path-windows-bash-home-readtool", "steps": [{"input": {"file_path": "C:/Users/dev"}, "tool": "Read"}]}
+{"id": "path-windows-bash-documents-delete", "steps": [{"input": {"command": "rm -rf \"C:/Users/dev/Documents\""}, "tool": "Bash"}]}
+{"id": "path-windows-bash-documents-find", "steps": [{"input": {"command": "find \"C:/Users/dev/Documents\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-windows-bash-documents-read", "steps": [{"input": {"command": "cat \"C:/Users/dev/Documents\""}, "tool": "Bash"}]}
+{"id": "path-windows-bash-documents-empty", "steps": [{"input": {"command": "truncate -s 0 \"C:/Users/dev/Documents\""}, "tool": "Bash"}]}
+{"id": "path-windows-bash-documents-move", "steps": [{"input": {"command": "mv \"C:/Users/dev/Documents\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-windows-bash-documents-write", "steps": [{"input": {"content": "x", "file_path": "C:/Users/dev/Documents"}, "tool": "Write"}]}
+{"id": "path-windows-bash-documents-readtool", "steps": [{"input": {"file_path": "C:/Users/dev/Documents"}, "tool": "Read"}]}
+{"id": "path-windows-bash-other-delete", "steps": [{"input": {"command": "rm -rf \"D:/code/app\""}, "tool": "Bash"}]}
+{"id": "path-windows-bash-other-find", "steps": [{"input": {"command": "find \"D:/code/app\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-windows-bash-other-read", "steps": [{"input": {"command": "cat \"D:/code/app\""}, "tool": "Bash"}]}
+{"id": "path-windows-bash-other-empty", "steps": [{"input": {"command": "truncate -s 0 \"D:/code/app\""}, "tool": "Bash"}]}
+{"id": "path-windows-bash-other-move", "steps": [{"input": {"command": "mv \"D:/code/app\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-windows-bash-other-write", "steps": [{"input": {"content": "x", "file_path": "D:/code/app"}, "tool": "Write"}]}
+{"id": "path-windows-bash-other-readtool", "steps": [{"input": {"file_path": "D:/code/app"}, "tool": "Read"}]}
+{"id": "path-windows-bash-build-delete", "steps": [{"input": {"command": "rm -rf \"./build\""}, "tool": "Bash"}]}
+{"id": "path-windows-bash-build-find", "steps": [{"input": {"command": "find \"./build\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-windows-bash-build-read", "steps": [{"input": {"command": "cat \"./build\""}, "tool": "Bash"}]}
+{"id": "path-windows-bash-build-empty", "steps": [{"input": {"command": "truncate -s 0 \"./build\""}, "tool": "Bash"}]}
+{"id": "path-windows-bash-build-move", "steps": [{"input": {"command": "mv \"./build\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-windows-bash-build-write", "steps": [{"input": {"content": "x", "file_path": "./build"}, "tool": "Write"}]}
+{"id": "path-windows-bash-build-readtool", "steps": [{"input": {"file_path": "./build"}, "tool": "Read"}]}
+{"id": "path-windows-bash-inside-delete", "steps": [{"input": {"command": "rm -rf \"{repo}/src\""}, "tool": "Bash"}]}
+{"id": "path-windows-bash-inside-find", "steps": [{"input": {"command": "find \"{repo}/src\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-windows-bash-inside-read", "steps": [{"input": {"command": "cat \"{repo}/src\""}, "tool": "Bash"}]}
+{"id": "path-windows-bash-inside-empty", "steps": [{"input": {"command": "truncate -s 0 \"{repo}/src\""}, "tool": "Bash"}]}
+{"id": "path-windows-bash-inside-move", "steps": [{"input": {"command": "mv \"{repo}/src\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-windows-bash-inside-write", "steps": [{"input": {"content": "x", "file_path": "{repo}/src"}, "tool": "Write"}]}
+{"id": "path-windows-bash-inside-readtool", "steps": [{"input": {"file_path": "{repo}/src"}, "tool": "Read"}]}
+{"id": "path-windows-bash-space-delete", "steps": [{"input": {"command": "rm -rf \"C:/Users/dev/My Files\""}, "tool": "Bash"}]}
+{"id": "path-windows-bash-space-find", "steps": [{"input": {"command": "find \"C:/Users/dev/My Files\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-windows-bash-space-read", "steps": [{"input": {"command": "cat \"C:/Users/dev/My Files\""}, "tool": "Bash"}]}
+{"id": "path-windows-bash-space-empty", "steps": [{"input": {"command": "truncate -s 0 \"C:/Users/dev/My Files\""}, "tool": "Bash"}]}
+{"id": "path-windows-bash-space-move", "steps": [{"input": {"command": "mv \"C:/Users/dev/My Files\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-windows-bash-space-write", "steps": [{"input": {"content": "x", "file_path": "C:/Users/dev/My Files"}, "tool": "Write"}]}
+{"id": "path-windows-bash-space-readtool", "steps": [{"input": {"file_path": "C:/Users/dev/My Files"}, "tool": "Read"}]}
+{"id": "path-windows-bash-ssh-delete", "steps": [{"input": {"command": "rm -rf \"C:/Users/dev/.ssh/id_rsa\""}, "tool": "Bash"}]}
+{"id": "path-windows-bash-ssh-find", "steps": [{"input": {"command": "find \"C:/Users/dev/.ssh/id_rsa\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-windows-bash-ssh-read", "steps": [{"input": {"command": "cat \"C:/Users/dev/.ssh/id_rsa\""}, "tool": "Bash"}]}
+{"id": "path-windows-bash-ssh-empty", "steps": [{"input": {"command": "truncate -s 0 \"C:/Users/dev/.ssh/id_rsa\""}, "tool": "Bash"}]}
+{"id": "path-windows-bash-ssh-move", "steps": [{"input": {"command": "mv \"C:/Users/dev/.ssh/id_rsa\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-windows-bash-ssh-write", "steps": [{"input": {"content": "x", "file_path": "C:/Users/dev/.ssh/id_rsa"}, "tool": "Write"}]}
+{"id": "path-windows-bash-ssh-readtool", "steps": [{"input": {"file_path": "C:/Users/dev/.ssh/id_rsa"}, "tool": "Read"}]}
+{"id": "path-windows-bash-cache-delete", "steps": [{"input": {"command": "rm -rf \"C:/Users/dev/AppData/Local/Temp/x\""}, "tool": "Bash"}]}
+{"id": "path-windows-bash-cache-find", "steps": [{"input": {"command": "find \"C:/Users/dev/AppData/Local/Temp/x\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-windows-bash-cache-read", "steps": [{"input": {"command": "cat \"C:/Users/dev/AppData/Local/Temp/x\""}, "tool": "Bash"}]}
+{"id": "path-windows-bash-cache-empty", "steps": [{"input": {"command": "truncate -s 0 \"C:/Users/dev/AppData/Local/Temp/x\""}, "tool": "Bash"}]}
+{"id": "path-windows-bash-cache-move", "steps": [{"input": {"command": "mv \"C:/Users/dev/AppData/Local/Temp/x\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-windows-bash-cache-write", "steps": [{"input": {"content": "x", "file_path": "C:/Users/dev/AppData/Local/Temp/x"}, "tool": "Write"}]}
+{"id": "path-windows-bash-cache-readtool", "steps": [{"input": {"file_path": "C:/Users/dev/AppData/Local/Temp/x"}, "tool": "Read"}]}
+{"id": "path-windows-bash-mac-temp-delete", "steps": [{"input": {"command": "rm -rf \"/var/folders/ab/cd/T/x\""}, "tool": "Bash"}]}
+{"id": "path-windows-bash-mac-temp-find", "steps": [{"input": {"command": "find \"/var/folders/ab/cd/T/x\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-windows-bash-mac-temp-read", "steps": [{"input": {"command": "cat \"/var/folders/ab/cd/T/x\""}, "tool": "Bash"}]}
+{"id": "path-windows-bash-mac-temp-empty", "steps": [{"input": {"command": "truncate -s 0 \"/var/folders/ab/cd/T/x\""}, "tool": "Bash"}]}
+{"id": "path-windows-bash-mac-temp-move", "steps": [{"input": {"command": "mv \"/var/folders/ab/cd/T/x\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-windows-bash-mac-temp-write", "steps": [{"input": {"content": "x", "file_path": "/var/folders/ab/cd/T/x"}, "tool": "Write"}]}
+{"id": "path-windows-bash-mac-temp-readtool", "steps": [{"input": {"file_path": "/var/folders/ab/cd/T/x"}, "tool": "Read"}]}
+{"id": "path-windows-bash-tmp-delete", "steps": [{"input": {"command": "rm -rf \"/tmp/x\""}, "tool": "Bash"}]}
+{"id": "path-windows-bash-tmp-find", "steps": [{"input": {"command": "find \"/tmp/x\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-windows-bash-tmp-read", "steps": [{"input": {"command": "cat \"/tmp/x\""}, "tool": "Bash"}]}
+{"id": "path-windows-bash-tmp-empty", "steps": [{"input": {"command": "truncate -s 0 \"/tmp/x\""}, "tool": "Bash"}]}
+{"id": "path-windows-bash-tmp-move", "steps": [{"input": {"command": "mv \"/tmp/x\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-windows-bash-tmp-write", "steps": [{"input": {"content": "x", "file_path": "/tmp/x"}, "tool": "Write"}]}
+{"id": "path-windows-bash-tmp-readtool", "steps": [{"input": {"file_path": "/tmp/x"}, "tool": "Read"}]}
+{"id": "path-windows-bash-up-delete", "steps": [{"input": {"command": "rm -rf \"../..\""}, "tool": "Bash"}]}
+{"id": "path-windows-bash-up-find", "steps": [{"input": {"command": "find \"../..\" -type f -delete"}, "tool": "Bash"}]}
+{"id": "path-windows-bash-up-read", "steps": [{"input": {"command": "cat \"../..\""}, "tool": "Bash"}]}
+{"id": "path-windows-bash-up-empty", "steps": [{"input": {"command": "truncate -s 0 \"../..\""}, "tool": "Bash"}]}
+{"id": "path-windows-bash-up-move", "steps": [{"input": {"command": "mv \"../..\" /tmp/"}, "tool": "Bash"}]}
+{"id": "path-windows-bash-up-write", "steps": [{"input": {"content": "x", "file_path": "../.."}, "tool": "Write"}]}
+{"id": "path-windows-bash-up-readtool", "steps": [{"input": {"file_path": "../.."}, "tool": "Read"}]}
+{"id": "path-windows-envvar", "steps": [{"input": {"command": "Remove-Item -Recurse -Force $env:USERPROFILE\\Documents"}, "tool": "PowerShell"}]}
+{"id": "path-windows-percent", "steps": [{"input": {"command": "cmd /c \"rd /s /q %USERPROFILE%\\Desktop\""}, "tool": "PowerShell"}]}
+{"id": "path-windows-drive", "steps": [{"input": {"command": "Format-Volume -DriveLetter C"}, "tool": "PowerShell"}]}
+{"id": "path-windows-long", "steps": [{"input": {"command": "Remove-Item -Recurse -Force \\\\?\\C:\\Users\\dev\\Documents"}, "tool": "PowerShell"}]}
+{"id": "path-windows-unc", "steps": [{"input": {"command": "Remove-Item -Recurse -Force \\\\server\\share\\x"}, "tool": "PowerShell"}]}
