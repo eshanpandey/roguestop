@@ -3,9 +3,10 @@
 //! Claude Code shows the list when the agent stops. The agent is given it with the next prompt, with the
 //! command that undoes a line, so the person asks in their own words and approves a question.
 
-use super::restore::{Change, Changes, Item};
+use super::restore::{self, Change, Changes, Item, Outcome, Request};
 use super::store::{plain_name, Store};
 use super::walk::Kind;
+use super::Limits;
 use crate::home;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashSet};
@@ -21,6 +22,9 @@ pub struct Line {
     pub change: Change,
     pub text: String,
     pub paths: Vec<String>,
+    /// The copy that holds these as they were. Empty in a line that is still being made.
+    pub copy: String,
+    pub put_back: bool,
 }
 
 pub struct List {
@@ -68,7 +72,7 @@ fn lines_for(change: Change, items: &[&Item], whole: &dyn Fn(&str) -> bool) -> V
             None => singles.push(*item),
         }
     }
-    let line = |text: String, items: &[&Item]| Line { change, text, paths: items.iter().map(|i| i.path.clone()).collect() };
+    let line = |text: String, items: &[&Item]| Line { change, text, paths: items.iter().map(|i| i.path.clone()).collect(), copy: String::new(), put_back: false };
     let mut out: Vec<Line> = folders.iter().map(|(folder, inside)| {
         let count = inside.iter().filter(|i| is_file(i)).count();
         let what = if count == 0 { "the empty folder".to_string() } else { format!("a folder with {} in it:", files(count)) };
@@ -114,6 +118,8 @@ pub fn build(changes: &Changes, in_git: Vec<Line>, exists: &dyn Fn(&str) -> bool
             change: Change::Deleted,
             text: "the project's git history".into(),
             paths: changes.items.iter().filter(|i| git(&i.path) && i.saved).map(|i| i.path.clone()).collect(),
+            copy: String::new(),
+            put_back: false,
         });
     }
     lines.extend(in_git);
@@ -121,12 +127,27 @@ pub fn build(changes: &Changes, in_git: Vec<Line>, exists: &dyn Fn(&str) -> bool
         let rest: Vec<Line> = lines.split_off(LINES - 1);
         let paths: Vec<String> = rest.iter().flat_map(|l| l.paths.clone()).collect();
         // Mixed kinds go together, so this one is described by none of them.
-        lines.push(Line { change: Change::Changed, text: format!("everything else ({})", files(paths.len())), paths });
+        lines.push(Line { change: Change::Changed, text: format!("everything else ({})", files(paths.len())), paths, copy: String::new(), put_back: false });
     }
+    lines.iter_mut().for_each(|line| line.copy.clone_from(&changes.base.id));
     List { copy: changes.base.id.clone(), lines, lost, incomplete: !changes.base.missing.is_empty() }
 }
 
 impl List {
+    /// Note which lines are as they were before again.
+    pub fn refresh(&mut self, store: &Store) {
+        for line in &mut self.lines {
+            line.put_back = restore::not_as_before(store, &line.copy, &telling(line)).is_ok_and(|left| left.is_empty());
+        }
+    }
+
+    /// Add what the agent changed since, numbered after the lines the user has already read.
+    pub fn add(&mut self, later: List) {
+        self.lines.extend(later.lines);
+        self.lost.extend(later.lost);
+        self.incomplete |= later.incomplete;
+    }
+
     pub fn is_empty(&self) -> bool {
         self.lines.is_empty() && self.lost.is_empty()
     }
@@ -142,7 +163,8 @@ impl List {
                     Change::Added => "New: ",
                 }
             };
-            format!("  {}. {word}{}", n + 1, line.text)
+            let back = if line.put_back { " (put back)" } else { "" };
+            format!("  {}. {word}{}{back}", n + 1, line.text)
         }).collect()
     }
 
@@ -177,7 +199,8 @@ impl List {
     }
 
     fn to_json(&self) -> Value {
-        let lines: Vec<Value> = self.lines.iter().map(|l| json!({"change": l.change.word(), "text": l.text, "paths": l.paths})).collect();
+        let lines: Vec<Value> = self.lines.iter()
+            .map(|l| json!({"change": l.change.word(), "text": l.text, "paths": l.paths, "copy": l.copy, "put_back": l.put_back})).collect();
         json!({"copy": self.copy, "lines": lines, "lost": self.lost, "incomplete": self.incomplete})
     }
 
@@ -189,7 +212,8 @@ impl List {
                 "added" => Change::Added,
                 _ => Change::Changed,
             };
-            Some(Line { change, text: l.get("text")?.as_str()?.into(), paths: texts(l.get("paths")?)? })
+            let (copy, put_back) = (l.get("copy")?.as_str()?.into(), l.get("put_back")?.as_bool()?);
+            Some(Line { change, text: l.get("text")?.as_str()?.into(), paths: texts(l.get("paths")?)?, copy, put_back })
         }).collect::<Option<Vec<_>>>()?;
         Some(List { copy: v.get("copy")?.as_str()?.into(), lines, lost: texts(v.get("lost")?)?, incomplete: v.get("incomplete")?.as_bool()? })
     }
@@ -207,4 +231,121 @@ impl List {
         let text = std::fs::read_to_string(store.dir.join(format!("list-{copy}.json"))).ok()?;
         List::from_json(&serde_json::from_str(&text).ok()?)
     }
+}
+
+/// The paths that show whether a line is back: git rewrites its index and logs when merely looked at.
+fn telling(line: &Line) -> Vec<String> {
+    let noise = |p: &String| p == ".git/index" || p.starts_with(".git/logs/");
+    let some: Vec<String> = line.paths.iter().filter(|p| !noise(p)).cloned().collect();
+    if some.is_empty() { line.paths.clone() } else { some }
+}
+
+/// `undo ID 2 3`: put back those lines of the list the user was shown. A line that is back already is
+/// left alone, so that nothing an undo restored is ever touched by a later one.
+pub fn undo(store: &Store, id: &str, words: &[String], force: bool, dry_run: bool, limits: &Limits) -> Result<Outcome, String> {
+    let list = List::load(store, id).ok_or("there is no list of changes for that copy; use `copies changes` and `copies restore`")?;
+    let all = words.iter().any(|w| w == "all");
+    let number = |w: &String| w.trim_end_matches([',', '.']).parse::<usize>().ok().filter(|n| (1..=list.lines.len()).contains(n));
+    if words.is_empty() || !words.iter().all(|w| w == "all" || number(w).is_some()) {
+        return Err(format!("say which lines of the list to undo, from 1 to {}, or all", list.lines.len()));
+    }
+    let asked: HashSet<usize> = words.iter().filter_map(number).collect();
+    let mut out = Outcome::default();
+    let mut by_copy: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+    for (n, line) in list.lines.iter().enumerate().filter(|(n, _)| all || asked.contains(&(n + 1))) {
+        if restore::not_as_before(store, &line.copy, &telling(line))?.is_empty() {
+            out.already.push(n + 1);
+            continue;
+        }
+        by_copy.entry(&line.copy).or_default().extend(restore::not_as_before(store, &line.copy, &line.paths)?);
+    }
+    // Only what was on the list is touched, so removing new files among them is what was asked for.
+    for (copy, paths) in by_copy.into_iter().rev() {
+        let request = Request { paths, force, remove_added: true, git: true, dry_run };
+        let done = restore::restore(store, copy, &request, limits)?;
+        out.undo_id = done.undo_id;
+        out.restored.extend(done.restored);
+        out.removed.extend(done.removed);
+        out.skipped.extend(done.skipped);
+        out.failed.extend(done.failed);
+        out.not_saved.extend(done.not_saved);
+    }
+    Ok(out)
+}
+
+/// The words of a command line, quotes taken off.
+fn split(command: &str) -> Vec<String> {
+    let (mut words, mut word, mut quote, mut any) = (vec![], String::new(), None, false);
+    for c in command.chars() {
+        match (quote, c) {
+            (Some(q), c) if c == q => quote = None,
+            (Some(_), c) => word.push(c),
+            (None, '"' | '\'') => (quote, any) = (Some(c), true),
+            (None, c) if c.is_whitespace() || ";&|".contains(c) => {
+                if any || !word.is_empty() {
+                    words.push(std::mem::take(&mut word));
+                }
+                any = false;
+                if ";&|".contains(c) {
+                    words.push(c.to_string());
+                }
+            }
+            (None, c) => word.push(c),
+        }
+    }
+    if any || !word.is_empty() {
+        words.push(word);
+    }
+    words
+}
+
+fn some_of(names: &[String]) -> String {
+    let first: Vec<String> = names.iter().take(4).map(|n| shown(n)).collect();
+    let more = if names.len() > 4 { format!(" and {} more", names.len() - 4) } else { String::new() };
+    format!("{}{more}", first.join(", "))
+}
+
+/// For the approval question: what a `copies undo` or `copies restore` command would do, by name.
+pub fn preview(command: &str, cwd: &std::path::Path) -> Option<String> {
+    let words = split(command);
+    let at = words.windows(2).position(|w| w[0] == "copies" && matches!(w[1].as_str(), "undo" | "restore"))?;
+    let undoing = words[at + 1] == "undo";
+    let (mut rest, mut project, mut request) = (vec![], None, Request::default());
+    let mut args = words[at + 2..].iter().take_while(|w| !matches!(w.as_str(), ";" | "&" | "|"));
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--project" => project = args.next().cloned(),
+            "--force" | "--anyway" => request.force = true,
+            "--remove-added" => request.remove_added = true,
+            "--git" => request.git = true,
+            flag if flag.starts_with("--") => {}
+            word => rest.push(word.to_string()),
+        }
+    }
+    let root = super::project(project.as_deref(), cwd).ok()?;
+    let store = Store::open(&root);
+    // Rather no names than a question that is late because a copy is being taken.
+    std::fs::File::open(store.dir.join("lock")).ok()?.try_lock().ok()?;
+    let (id, words) = rest.split_first()?;
+    let done = if undoing {
+        undo(&store, id, words, request.force, true, &Limits::from_env()).ok()?
+    } else {
+        request.paths = words.to_vec();
+        request.dry_run = true;
+        restore::restore(&store, id, &request, &Limits::from_env()).ok()?
+    };
+    let mut out = vec![];
+    if !done.restored.is_empty() {
+        out.push(format!("Put back: {}.", some_of(&done.restored)));
+    }
+    if !done.removed.is_empty() {
+        out.push(format!("REMOVE (new since the task): {}.", some_of(&done.removed)));
+    }
+    if out.is_empty() {
+        return Some("RogueStop: this would change no files.".into());
+    }
+    if !done.skipped.is_empty() {
+        out.push(format!("{} left alone.", files(done.skipped.len())));
+    }
+    Some(format!("RogueStop will:\n{}", out.join("\n")))
 }

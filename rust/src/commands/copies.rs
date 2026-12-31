@@ -1,6 +1,6 @@
 //! `roguestop copies`: list the automatic copies of a project, see what changed, and get files back.
 
-use crate::copies::list::List;
+use crate::copies::list;
 use crate::copies::restore::{self, Request};
 use crate::copies::store::{now_ms, Header, Store};
 use crate::copies::{self, hook, Limits};
@@ -92,24 +92,6 @@ fn taken(header: &Header, json_output: bool) {
     }
 }
 
-/// `undo ID 2 3`: the numbered lines of the list the user was shown.
-fn undo_request(store: &Store, id: &str, words: &[String], given: &Request) -> Result<Request, String> {
-    let list = List::load(store, id).ok_or("there is no list of changes for that copy; use `copies changes` and `copies restore`")?;
-    let all = words.iter().any(|w| w == "all");
-    let mut paths = vec![];
-    for (n, line) in list.lines.iter().enumerate() {
-        if all || words.iter().any(|w| w.trim_end_matches([',', '.']).parse() == Ok(n + 1)) {
-            paths.extend(line.paths.clone());
-        }
-    }
-    let known = |w: &String| w == "all" || w.trim_end_matches([',', '.']).parse::<usize>().is_ok_and(|n| n >= 1 && n <= list.lines.len());
-    if paths.is_empty() || !words.iter().all(known) {
-        return Err(format!("say which lines of the list to undo, from 1 to {}, or all", list.lines.len()));
-    }
-    // Only what was on the list is touched, so removing new files among them is what was asked for.
-    Ok(Request { paths, force: given.force, remove_added: true, git: true, dry_run: given.dry_run })
-}
-
 /// Exit code when the command ran, but something is not saved or could not be put back.
 const INCOMPLETE: i32 = 3;
 
@@ -186,25 +168,24 @@ fn act(o: &Options, root: &Path) -> Result<i32, String> {
         }
         "restore" | "undo" => {
             let (Some(id), words) = (rest.first(), rest.get(1..).unwrap_or_default()) else { return Err(USAGE.into()) };
-            let request = if command == "undo" {
-                undo_request(&store, id, words, &o.request)?
+            let request = Request { paths: words.iter().map(|p| relative(root, p)).collect(), force: o.request.force, remove_added: o.request.remove_added, git: o.request.git, dry_run: o.request.dry_run };
+            hook::wait_for_ends(&store);
+            let done = if command == "undo" {
+                let mut done = list::undo(&store, id, words, request.force, request.dry_run, &limits)?;
+                done.skipped.iter_mut().for_each(|(_, why)| *why = why.replace("--force", "--anyway"));
+                done
             } else {
                 if words.is_empty() != o.all {
                     return Err("name the files to restore, or give --all".into());
                 }
-                Request { paths: words.iter().map(|p| relative(root, p)).collect(), force: o.request.force, remove_added: o.request.remove_added, git: o.request.git, dry_run: o.request.dry_run }
+                restore::restore(&store, id, &request, &limits)?
             };
-            hook::wait_for_ends(&store);
-            let mut done = restore::restore(&store, id, &request, &limits)?;
-            if command == "undo" {
-                done.skipped.iter_mut().for_each(|(_, why)| *why = why.replace("--force", "--anyway"));
-            }
             if o.json {
                 let skipped: Vec<Value> = done.skipped.iter().map(|(path, why)| json!({"path": path, "why": why})).collect();
                 let failed: Vec<Value> = done.failed.iter().map(|(path, why)| json!({"path": path, "why": why})).collect();
                 let complete = done.failed.is_empty() && done.not_saved.is_empty();
                 println!("{}", json!({"ok": complete, "dry_run": request.dry_run, "restored": done.restored, "removed": done.removed,
-                                      "skipped": skipped, "failed": failed, "not_saved": done.not_saved,
+                                      "skipped": skipped, "failed": failed, "not_saved": done.not_saved, "already": done.already,
                                       "undo_id": (!done.undo_id.is_empty()).then_some(&done.undo_id)}));
                 return Ok(if complete { 0 } else { INCOMPLETE });
             }
@@ -212,6 +193,7 @@ fn act(o: &Options, root: &Path) -> Result<i32, String> {
             done.restored.iter().for_each(|p| println!("{restored} {p}"));
             done.removed.iter().for_each(|p| println!("{removed} {p}"));
             done.skipped.iter().for_each(|(p, why)| println!("Left alone: {p} ({why})"));
+            done.already.iter().for_each(|n| println!("Line {n} was already put back."));
             done.failed.iter().for_each(|(p, why)| println!("NOT RESTORED: {p} ({why})"));
             if !done.not_saved.is_empty() {
                 println!("That copy is incomplete, so some files may be lost that are not listed here:");

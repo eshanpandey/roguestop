@@ -440,3 +440,92 @@ fn work_that_only_git_held_is_listed_and_comes_back() {
     assert!(git(&["stash", "list"]).contains("stash@{0}"));
     assert_eq!((b.read("a"), git(&["status", "--porcelain"])), ("2".into(), String::new()));
 }
+
+/// A turn in which the agent runs `did`, ending as Claude Code would end it. Returns what the user is shown.
+fn turn(b: &Box_, did: impl FnOnce()) -> (String, String) {
+    let context = b.hook("UserPromptSubmit", &[]);
+    b.hook("PreToolUse", &[]);
+    did();
+    (context, b.hook("Stop", &[]))
+}
+
+fn id_in(context: &str) -> String {
+    context.split(" copies undo ").nth(1).unwrap().split(' ').next().unwrap().to_string()
+}
+
+fn asked(b: &Box_, command: &str) -> String {
+    let mut child = b.command(&["hook", "claude-code"], &[]).spawn().unwrap();
+    let input = json!({"hook_event_name": "PreToolUse", "session_id": "s", "cwd": b.work, "tool_name": "Bash", "tool_input": {"command": command}});
+    child.stdin.take().unwrap().write_all(input.to_string().as_bytes()).unwrap();
+    String::from_utf8(child.wait_with_output().unwrap().stdout).unwrap()
+}
+
+#[test]
+fn undo_one_line_then_all_of_it_restores_everything_and_removes_nothing() {
+    let b = setup();
+    b.write("data/a.csv", "a");
+    b.write(".env", "KEY=1");
+    b.write("notes.txt", "n");
+    let (_, shown) = turn(&b, || {
+        std::fs::remove_dir_all(b.work.join("data")).unwrap();
+        std::fs::remove_file(b.work.join(".env")).unwrap();
+        std::fs::remove_file(b.work.join("notes.txt")).unwrap();
+    });
+    assert!(shown.contains("2. Deleted: .env"), "{shown}");
+    let mut id = String::new();
+    let (_, shown) = turn(&b, || {
+        // The list reaches the agent with this prompt; it asks, naming the file, then runs the undo.
+        let list = std::fs::read_dir(b.home.join("copies")).unwrap().next().unwrap().unwrap().path();
+        id = std::fs::read_dir(list).unwrap().flatten().find_map(|f| {
+            f.file_name().to_str()?.strip_prefix("list-")?.strip_suffix(".json").map(String::from)
+        }).unwrap();
+        let command = format!("\"/x/roguestop\" copies undo {id} 2 --project \"{}\"", b.work.display()).replace('\\', "/");
+        let question = asked(&b, &command);
+        assert!(question.contains("\"ask\"") && question.contains("Put back: .env."), "{question}");
+        b.json(&["copies", "undo", &id, "2"], &[]);
+    });
+    // The same list, the same numbers, and nothing new about .env.
+    for line in ["1. Deleted: a folder with 1 file in it: data", "2. Deleted: .env (put back)", "3. Deleted: notes.txt"] {
+        assert!(shown.contains(line), "{shown}");
+    }
+    assert!(!shown.contains("New:") && !shown.contains("4."), "{shown}");
+    let (context, shown) = turn(&b, || {
+        let done = b.json(&["copies", "undo", &id, "all"], &[]);
+        assert_eq!((done["ok"].clone(), done["removed"].clone(), done["already"].clone()), (json!(true), json!([]), json!([2])), "{done}");
+    });
+    assert_eq!(id_in(&context), id);
+    assert_eq!((b.read(".env"), b.read("data/a.csv"), b.read("notes.txt")), ("KEY=1".into(), "a".into(), "n".into()));
+    assert_eq!(shown.matches("(put back)").count(), 3, "{shown}");
+    // Twice over changes nothing.
+    let again = b.json(&["copies", "undo", &id, "2"], &[]);
+    assert_eq!((again["ok"].clone(), again["restored"].clone(), again["removed"].clone(), again["already"].clone()), (json!(true), json!([]), json!([]), json!([2])));
+    assert_eq!(b.read(".env"), "KEY=1");
+}
+
+#[test]
+fn work_done_beside_an_undo_gets_new_numbers_and_a_new_task_a_new_list() {
+    let b = setup();
+    b.write("a", "a");
+    b.write("b", "b");
+    turn(&b, || {
+        std::fs::remove_file(b.work.join("a")).unwrap();
+        std::fs::remove_file(b.work.join("b")).unwrap();
+    });
+    let mut id = String::new();
+    let context = b.hook("UserPromptSubmit", &[]);
+    b.hook("PreToolUse", &[]);
+    id.push_str(&id_in(&context));
+    b.json(&["copies", "undo", &id, "1"], &[]);
+    b.write("made", "m");
+    let shown = b.hook("Stop", &[]);
+    for line in ["1. Deleted: a (put back)", "2. Deleted: b", "3. New: made"] {
+        assert!(shown.contains(line), "{shown}");
+    }
+    let command = format!("roguestop copies undo {id} all");
+    let question = asked(&b, &command);
+    assert!(question.contains("Put back: b.") && question.contains("REMOVE (new since the task): made."), "{question}");
+    // A real task afterwards starts again from 1, and the old lines are not in it.
+    let (context, shown) = turn(&b, || b.write("other", "o"));
+    assert_eq!(id_in(&context), id);
+    assert!(shown.contains("1. New: other") && !shown.contains("made") && !shown.contains("2."), "{shown}");
+}

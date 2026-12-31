@@ -111,6 +111,9 @@ from `undo/`, which reads a command and copies what it expects to lose.
 - When the agent stops, the user is shown a numbered list of what changed (`copies/list.rs`). The agent
   gets the same list with the next prompt, so "undo 2" in plain words becomes `copies undo <copy> 2`,
   which asks for approval. A list that was not ready in 4 s is shown with the next prompt.
+- An undo is not a new task: after a turn that put things back, the list keeps its numbers, lines say
+  "put back", and only the agent's other changes get new lines, numbered after them. The approval question
+  names what an undo puts back and what it removes.
 - Command line: `roguestop copies take | list | changes [ID] | restore ID (PATH...|--all) | delete`,
   all with `--json`.
 - Limits: deleting your home folder deletes the copies too. On Windows a rewrite that keeps a file's

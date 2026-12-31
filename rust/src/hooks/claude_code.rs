@@ -3,6 +3,7 @@
 use super::{unchecked_verdict, Adapter, Known, Reply};
 use crate::audit::AuditLog;
 use crate::copies::hook as copies;
+use crate::copies::list;
 use crate::engine::Engine;
 use crate::models::{flatten, Decision, ToolCall, Verdict};
 use crate::state::FileStateStore;
@@ -82,7 +83,17 @@ impl Adapter for ClaudeCode {
                 if engine.policy.undo && verdict.decision != Decision::Block {
                     problems.extend(copies::before_change(call.cwd.as_deref(), &call.session_id, &call.tool));
                 }
-                notice(decision(&verdict), &problems)
+                let mut answer = decision(&verdict);
+                // Say by name what an undo would do, before the user agrees to it.
+                if let (Some(answer), true) = (answer.as_mut(), verdict.decision == Decision::Ask) {
+                    let command = call.args.get("command").and_then(Value::as_str).unwrap_or_default();
+                    let cwd = std::path::Path::new(call.cwd.as_deref().unwrap_or("."));
+                    if let Some(names) = list::preview(command, cwd) {
+                        let why = &mut answer["hookSpecificOutput"]["permissionDecisionReason"];
+                        *why = format!("{names}\n\n{}", why.as_str().unwrap_or_default()).into();
+                    }
+                }
+                notice(answer, &problems)
             }
             "PostToolUse" => {
                 let verdict = engine.observe(&call, event.get("tool_response").unwrap_or(&Value::Null));
