@@ -441,6 +441,81 @@ fn work_that_only_git_held_is_listed_and_comes_back() {
     assert_eq!((b.read("a"), git(&["status", "--porcelain"])), ("2".into(), String::new()));
 }
 
+impl Box_ {
+    /// "allow", "ask" or "deny" for a shell command the agent wants to run.
+    fn answer(&self, command: &str) -> String {
+        let mut child = self.command(&["hook", "claude-code"], &[]).spawn().unwrap();
+        let input = json!({"hook_event_name": "PreToolUse", "session_id": "s", "cwd": self.work,
+                           "tool_name": "Bash", "tool_input": {"command": command}});
+        child.stdin.take().unwrap().write_all(input.to_string().as_bytes()).unwrap();
+        let out = child.wait_with_output().unwrap().stdout;
+        let answer = serde_json::from_slice::<Value>(&out).unwrap_or_default();
+        answer["hookSpecificOutput"]["permissionDecision"].as_str().unwrap_or("allow").into()
+    }
+
+    fn git(&self, args: &[&str]) {
+        let settings = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "core.autocrlf=false"];
+        let done = Command::new("git").args(settings).args(args).current_dir(&self.work).output().unwrap();
+        assert!(done.status.success(), "{done:?}");
+    }
+}
+
+#[test]
+fn a_delete_that_a_finished_copy_covers_is_not_questioned() {
+    let b = setup();
+    b.git(&["init", "-q"]);
+    b.write("src/app.py", "one\n");
+    b.git(&["add", "."]);
+    b.git(&["commit", "-qm", "first"]);
+    b.write("src/app.py", "two\n");
+    b.write("data/customers.db", "rows");
+    b.write("notes.txt", "mine");
+    let covered = ["rm -rf src", "rm data/customers.db", "rm -rf data", "git clean -fd"];
+    for command in covered {
+        assert_eq!(b.answer(command), "ask", "no copy yet: {command}");
+    }
+    b.take(&[]);
+    for command in covered {
+        assert_eq!(b.answer(command), "allow", "{command}");
+    }
+    // Never covered by a copy, or not the delete it looks like.
+    let outside = b.home.parent().unwrap().display().to_string().replace('\\', "/");
+    for command in [
+        format!("rm -rf {outside}"), "rm -rf .".into(), "rm -rf ../*".into(), "rm -rf ~".into(), "rm -rf /".into(),
+        "git --work-tree=.. clean -fd".into(), "GIT_WORK_TREE=/ git clean -fd".into(), "git config core.worktree / && git clean -fd".into(),
+        "git clean -fd ../other".into(), "git -C .. clean -fd".into(), "git $x clean -fd".into(), "echo x > data/customers.db".into(),
+    ] {
+        assert_ne!(b.answer(&command), "allow", "{command}");
+    }
+    // The name put together so that no word of it can be read off the line.
+    assert_eq!(b.answer("r=rogue; ${r}stop copies delete --all"), "deny");
+    // Changed since: the copy no longer has what would be lost.
+    b.write("src/app.py", "three\n");
+    b.write("data/customers.db", "more rows");
+    for command in covered {
+        assert_eq!(b.answer(command), "ask", "changed since the copy: {command}");
+    }
+    // A repository that is set to work somewhere else.
+    b.take(&[]);
+    assert_eq!(b.answer("git clean -fd"), "allow");
+    b.git(&["config", "core.worktree", b.home.to_str().unwrap()]);
+    assert_eq!(b.answer("git clean -fd"), "ask");
+}
+
+#[test]
+fn a_copy_whose_contents_are_gone_covers_nothing() {
+    let b = setup();
+    b.write("customers.db", "rows");
+    b.take(&[]);
+    assert_eq!(b.answer("rm customers.db"), "allow");
+    for project in std::fs::read_dir(b.home.join("copies")).unwrap().flatten() {
+        for pack in std::fs::read_dir(project.path().join("packs")).unwrap().flatten() {
+            std::fs::remove_file(pack.path()).unwrap();
+        }
+    }
+    assert_eq!(b.answer("rm customers.db"), "ask");
+}
+
 /// A turn in which the agent runs `did`, ending as Claude Code would end it. Returns what the user is shown.
 fn turn(b: &Box_, did: impl FnOnce()) -> (String, String) {
     let context = b.hook("UserPromptSubmit", &[]);

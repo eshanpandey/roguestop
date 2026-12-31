@@ -77,3 +77,13 @@ pub fn is_message_send(call: &ToolCall) -> bool {
 pub fn command_text(call: &ToolCall) -> String {
     ["command", "cmd", "script", "code", "input"].iter().find_map(|k| call.str_arg(k)).map_or_else(|| call.text(), String::from)
 }
+
+/// The file a file tool names.
+pub fn target_path(call: &ToolCall) -> Option<&str> {
+    ["file_path", "path", "filename", "target", "notebook_path"].iter().find_map(|k| call.str_arg(k))
+}
+
+/// Tools named for deleting something.
+pub fn destructive_name() -> &'static crate::re::Regex {
+    re!(r"(?i)(^|_|\b)(delete|remove|drop|destroy|purge|trash|wipe|truncate|erase|terminate)")
+}

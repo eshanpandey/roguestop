@@ -12,6 +12,10 @@ pub fn env_set(name: &str) -> Option<String> {
 
 /// `os.path.realpath`: resolves links as far as the path exists, and never fails.
 pub fn real(path: &Path) -> PathBuf {
+    resolve(path, 40)
+}
+
+fn resolve(path: &Path, links: usize) -> PathBuf {
     let full = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
     let mut clean = PathBuf::new();
     for part in full.components() {
@@ -25,6 +29,9 @@ pub fn real(path: &Path) -> PathBuf {
         // Resolve as we go, so that `..` after a link leaves the link's target, as Python does.
         if let Ok(resolved) = dunce::canonicalize(&clean) {
             clean = resolved;
+        } else if let Some(target) = std::fs::read_link(&clean).ok().filter(|_| links > 0) {
+            // A link to something that isn't there yet: writing through it makes the target.
+            clean = resolve(&clean.parent().unwrap_or(Path::new("/")).join(target), links - 1);
         }
     }
     clean

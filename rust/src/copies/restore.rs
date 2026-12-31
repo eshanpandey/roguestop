@@ -115,7 +115,7 @@ fn look(root: &Path, path: &str) -> Option<std::fs::Metadata> {
 }
 
 /// Is what is at `path` now what `entry` recorded?
-fn matches_entry(root: &Path, path: &str, entry: Option<&Entry>, taken: u64) -> bool {
+pub(super) fn matches_entry(root: &Path, path: &str, entry: Option<&Entry>, taken: u64) -> bool {
     let full = root.join(path);
     let Some(meta) = look(root, path) else { return entry.is_none() };
     let Some(entry) = entry else { return false };

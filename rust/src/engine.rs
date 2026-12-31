@@ -53,7 +53,7 @@ impl Engine {
         let _lock = self.store.as_ref().and_then(|s| s.lock(&call.session_id));
         let before = self.load(call);
         let mut state = before.clone();
-        let ctx = Context { call, policy: &self.policy, state: &before };
+        let ctx = Context::new(call, &self.policy, &before);
         let mut findings = vec![];
         let mut problems = vec![];
         for (rule_id, rule) in rules::REGISTRY {
@@ -110,6 +110,13 @@ impl Engine {
 
     /// After a tool returns.
     pub fn observe(&self, call: &ToolCall, result: &Value) -> Verdict {
+        if let Some(store) = &self.store {
+            let _lock = store.lock(&call.session_id);
+            let mut state = store.load(&call.session_id);
+            if overwrite::after(&mut state, call) {
+                let _ = store.save(&call.session_id, &state); // not noted only means a later rewrite may be asked about
+            }
+        }
         provenance::observe(self, call, result)
     }
 

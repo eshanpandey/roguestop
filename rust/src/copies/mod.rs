@@ -7,6 +7,7 @@ mod gitrefs;
 pub mod hook;
 pub mod list;
 pub mod restore;
+pub mod saved;
 pub mod store;
 pub mod walk;
 
