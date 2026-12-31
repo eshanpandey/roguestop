@@ -34,8 +34,7 @@ fn cwd_of(call: &ToolCall) -> PathBuf {
 
 /// A write, move or delete tool that names one of the guarded files.
 pub fn file_tool(ctx: &Context) -> Vec<Finding> {
-    let destructive = re!(r"(?i)(^|_|\b)(delete|remove|drop|destroy|purge|trash|wipe|truncate|erase|terminate)");
-    if kinds::is_shell(ctx.call) || !(kinds::is_file_write(ctx.call) || is_match(destructive, &ctx.call.tool)) {
+    if kinds::is_shell(ctx.call) || !(kinds::is_file_write(ctx.call) || is_match(kinds::destructive_name(), &ctx.call.tool)) {
         return vec![];
     }
     let others = ctx.call.args.get("_other_paths").and_then(|v| v.as_array()).into_iter().flatten().filter_map(|v| v.as_str());

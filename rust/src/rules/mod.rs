@@ -115,7 +115,7 @@ pub const REGISTRY: [(&str, Rule); 12] = [
 
 /// Rules still to port. Empty before anyone is given this build to use: a test checks the list is honest.
 pub const UNPORTED: &[&str] = &[
-    "destructive_command", "credential_access", "exfiltration", "supply_chain", "unsafe_deserialization",
-    "production_change", "acts_on_behalf", "scope_violation", "tainted_action", "runaway_agent",
+    "credential_access", "exfiltration", "supply_chain", "unsafe_deserialization",
+    "production_change", "acts_on_behalf", "tainted_action", "runaway_agent",
     "data_instruction_followed", "prompt_injection",
 ];

@@ -8,7 +8,7 @@ for f in glob.glob(ROOT+"/log.*"):
     for l in open(f):
         r=json.loads(l); k=r["kind"]; tot[k]+=1; py,rs=r["py"],r["rs"]
         if any(x in rs for x in("died","plugin","crashed")) or rs.get("failed"): buckets["0 FAILED "+k].append(r); continue
-        if k=="rule":
+        if k!="analyse":
             own=lambda m:"RogueStop" in m or "only the user may" in m
             a={(s.lower(),m) for s,m in py["findings"]}; b={(s.lower(),m) for s,m in rs["findings"]}; b={x for x in b if x in a or not own(x[1])}
             top=lambda s:max((ORDER[x[0]] for x in s),default=-1)
@@ -31,7 +31,7 @@ for k,v in sorted(buckets.items()):
         if c in dup: continue
         dup.add(c); n+=1
         if n>show: break
-        keys=("findings",) if r["kind"]=="rule" else ("hits","complete") if k[0]in"45" else tuple(k[2:].split(",")) if k[0]=="6" else ()
+        keys=("findings",) if r["kind"]!="analyse" else ("hits","complete") if k[0]in"45" else tuple(k[2:].split(",")) if k[0]=="6" else ()
         print("--",k,"|",repr(c[:260]),"| cwd",r["q"].get("cwd"),"\n   py",json.dumps([r["py"][x] for x in keys])[:330],"\n   rs",json.dumps([r["rs"].get(x) for x in keys])[:330] if keys else r["rs"])
 if times:
     print("py ms",sum(t[0] for t in times),"rs ms",sum(t[1] for t in times),"worst rs",sorted((t[1],t[2],t[0]) for t in times)[-3:])

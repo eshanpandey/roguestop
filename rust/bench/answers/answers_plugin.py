@@ -30,14 +30,16 @@ def pytest_configure(config):
              "ran": a.ran_downloads, "created": a.created, "changes": len(a.changes), "over": len(a.over), "ms": ms}, rs)
         return a
     shell.analyse = analyse; d.analyse = analyse
-    real_rule = d.REGISTRY["destructive_command"]
-    def rule(ctx):
-        found = real_rule(ctx); c = ctx.call
-        if d.is_shell(c) or d.sql_text(c):
-            q = {"kind": "rule", "tool": c.tool, "args": c.args, "cwd": c.cwd, "workspace": ctx.policy.workspace,
+    def compared(name):
+        real_rule = d.REGISTRY[name]
+        def rule(ctx):
+            found = real_rule(ctx); c = ctx.call
+            q = {"kind": "rule", "rule": name, "meta": c.meta, "tool": c.tool, "args": c.args, "cwd": c.cwd, "workspace": ctx.policy.workspace,
                  "state": {"downloads": ctx.state.downloads, "written": ctx.state.written, "clean": ctx.state.clean}}
             try: rs = ask(q)
             except Exception as e: rs = {"plugin": repr(e)}
-            log("rule", q, {"findings": [[f.severity.value if isinstance(f.severity.value,str) else f.severity.name.lower(), f.message] for f in found]}, rs)
-        return found
-    d.REGISTRY["destructive_command"] = rule
+            log(name, q, {"findings": [[f.severity.value if isinstance(f.severity.value,str) else f.severity.name.lower(), f.message] for f in found]}, rs)
+            return found
+        d.REGISTRY[name] = rule
+    for name in ("destructive_command", "scope_violation"):
+        compared(name)

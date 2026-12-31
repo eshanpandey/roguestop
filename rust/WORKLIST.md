@@ -52,15 +52,17 @@ it with the real analysis and keeps `tests/self_protect.rs` passing.
 - `cargo test && cargo clippy --all-targets` in `rust/`.
 - Dependencies may be added to `Cargo.toml` (pure Rust only).
 
-## Where the command reader stands (30 Dec, W1-W4 and parts of W5b, W6)
+## Where the command reader stands (31 Dec: W1-W4, W6 without `production.rs`, parts of W5b)
 
-Compared with 0.5.1 on Linux (30 Dec); not on Windows or macOS yet. `bench/answers/run.sh` says how to repeat it.
+Compared with 0.5.1 on Linux (30 and 31 Dec); not on Windows or macOS yet. `bench/answers/run.sh` says how to repeat it.
 
 | Compared | Result |
 |---|---|
 | 3,076 answers and 2,845 analyses while the Python tests run | 7 answers differ, all where a test swaps part of the Python code for a fake (a Mac's disk, a git that fails), which the Rust program can't see |
 | 127,501 altered commands (`fuzz.py`) | none differ |
-| 3,602 parity cases | no delete or overwrite in a shell command is let through, except folders a finished copy holds |
+| 7,402 answers about every kind of tool while the Python tests run | 8 differ, for the same reason |
+| 27,621 made-up calls to file tools and connectors, and what the session remembers of them (`fuzz_tools.py`) | none differ |
+| 3,602 parity cases | nothing `destructive_command` or `scope_violation` stops is let through, except folders a finished copy holds |
 | 100,000-character commands | 1.8 s at most on Linux; a pattern that gives up asks |
 
 Differences meant to be there:
@@ -72,6 +74,9 @@ Differences meant to be there:
 - A pattern that takes too long asks. 0.5.1 keeps trying until the hook's time is up.
 - RogueStop's own copies are protected (`rules/self_protect.rs`, and by name in `shell/tables.rs`).
 
-Not started: file tools and MCP tools in `destructive_command` (W6: `overwrite.py`, `big_deletes.py`; 40 parity cases
-are let through for this), what a send carries (`send_rules`, `code_sends`, W5a), unpacked archives (`_overwriting`,
-W8). So `destructive_command` stays in `rules::UNPORTED`.
+- An overwrite is still questioned when a copy holds the old file, by a command or by Write, as in 0.5.1.
+
+Ported: `destructive_command` and `scope_violation`, for commands, file tools and connectors, and the memory of what
+the agent wrote itself (`overwrite::before` and `after`). Not started: `production_change`, which asks about the word
+"prod" more than about the action, what a send carries (`send_rules`, `code_sends`, W5a), and unpacked archives in the
+per-command undo (`_overwriting`, W8).

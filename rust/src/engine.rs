@@ -110,6 +110,13 @@ impl Engine {
 
     /// After a tool returns.
     pub fn observe(&self, call: &ToolCall, result: &Value) -> Verdict {
+        if let Some(store) = &self.store {
+            let _lock = store.lock(&call.session_id);
+            let mut state = store.load(&call.session_id);
+            if overwrite::after(&mut state, call) {
+                let _ = store.save(&call.session_id, &state); // not noted only means a later rewrite may be asked about
+            }
+        }
         provenance::observe(self, call, result)
     }
 

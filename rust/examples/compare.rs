@@ -1,4 +1,4 @@
-//! Answers questions from `bench/compare_answers.py`: one JSON request a line in, one JSON answer a line out.
+//! Answers questions from `bench/answers/`: one JSON request a line in, one JSON answer a line out.
 //! A development tool; it is not part of the program.
 
 use roguestop::models::ToolCall;
@@ -23,13 +23,23 @@ fn answer(q: &Value) -> Value {
     let _ = q["here"].as_str().map(std::env::set_current_dir);
     let state = SessionState::restore(&q["state"]);
     if q["kind"] == "rule" {
-        let call = ToolCall::new(q["tool"].as_str().unwrap_or(""), q["args"].clone(), "s", "a", q["cwd"].as_str().map(String::from));
+        let mut call = ToolCall::new(q["tool"].as_str().unwrap_or(""), q["args"].clone(), "s", "a", q["cwd"].as_str().map(String::from));
+        call.meta = q["meta"].as_object().cloned();
         let mut policy: Policy = roguestop::policy::load(None, Some("/"), &mut || {});
         policy.workspace = q["workspace"].as_str().map(String::from);
         let ctx = Context::new(&call, &policy, &state);
-        let rule = REGISTRY.iter().find(|r| r.0 == "destructive_command").expect("the rule").1;
+        let name = q["rule"].as_str().unwrap_or("destructive_command");
+        let rule = REGISTRY.iter().find(|r| r.0 == name).expect("the rule").1;
         let found: Vec<Value> = rule(&ctx).iter().map(|f| json!([f.severity.name(), f.message])).collect();
-        return json!({ "findings": found });
+        if q["notes"] != true {
+            return json!({ "findings": found });
+        }
+        // What the session would remember of the call, before it runs and after.
+        let mut after = state.clone();
+        roguestop::overwrite::before(&ctx, &mut after);
+        let before = json!([after.written, after.clean, after.pending]);
+        let changed = roguestop::overwrite::after(&mut after, &call);
+        return json!({"findings": found, "notes": [before, changed, [after.written, after.clean, after.pending]]});
     }
     let digest = |p: &String| state.written.get(p).map(text);
     let known = Known {

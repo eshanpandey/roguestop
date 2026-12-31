@@ -1,9 +1,10 @@
 //! Port of `destructive_command` in detectors.py, for commands and database tools. The guard on RogueStop
-//! itself reads the command's words as well (`self_protect`). File and other tools are WORKLIST.md, item W6.
+//! itself reads the command's words as well (`self_protect`).
 
 use super::{kinds, self_protect, shell_text, Context};
 use crate::models::{Finding, Severity};
-use crate::{precious, shell};
+use crate::re::is_match;
+use crate::{big_deletes, overwrite, precious, shell};
 
 pub fn check(ctx: &Context) -> Vec<Finding> {
     let call = ctx.call;
@@ -16,7 +17,7 @@ pub fn check(ctx: &Context) -> Vec<Finding> {
         return shell::analyse_sql(&sql, &paths.workspace, &paths.cwd).iter().map(|h| find(h.severity, &h.message, &sql)).collect();
     }
     if !kinds::is_shell(call) {
-        return vec![];
+        return other_tool(ctx).map(|(severity, message, seen)| find(severity, &message, &seen)).into_iter().collect();
     }
     let raw = kinds::command_text(call);
     let found = ctx.shell();
@@ -33,4 +34,23 @@ pub fn check(ctx: &Context) -> Vec<Finding> {
         out.extend(shell_text::check(ctx, &raw).into_iter().map(|(severity, message, seen)| find(severity, &message, &seen)));
     }
     out
+}
+
+/// Deletes and overwrites by a file tool, a connector or any other tool that is not a shell.
+fn other_tool(ctx: &Context) -> Option<(Severity, String, String)> {
+    let call = ctx.call;
+    let file = kinds::is_file_write(call);
+    let path = kinds::target_path(call).unwrap_or("");
+    if let Some(what) = big_deletes::big_delete(call).filter(|_| !file) {
+        return Some((Severity::High, format!("Deletes {what} ({})", call.tool), call.text()));
+    }
+    if let Some(reason) = overwrite::judge(ctx) {
+        return Some((Severity::High, reason, path.into()));
+    }
+    if !file {
+        let named = is_match(kinds::destructive_name(), &call.tool);
+        return named.then(|| (Severity::Medium, format!("Calls a destructive tool ({})", call.tool), call.text()));
+    }
+    let outside = is_match(re!(r"(?i)delete"), &call.tool) && !path.is_empty() && ctx.outside_workspace(path);
+    outside.then(|| (Severity::High, format!("Deletes a file outside the workspace ({path})"), path.into()))
 }
