@@ -1,0 +1,33 @@
+# Test branch only, never merged: real Claude Code with a stand-in model and the Rust hooks.
+name: wintry
+on:
+  push:
+    branches: [claude/project-thread-ebxvt3]
+permissions:
+  contents: read
+jobs:
+  trial:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.13"
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo build --release --manifest-path rust/Cargo.toml
+      - run: npm install -g @anthropic-ai/claude-code@2.1.358
+      - run: pip install pyte ${{ runner.os == 'Windows' && 'pywinpty' || 'ptyprocess' }}
+      - run: python test/wintry/drive.py rust/target/release/roguestop${{ runner.os == 'Windows' && '.exe' || '' }} trial
+        working-directory: .
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: trial-${{ runner.os }}
+          path: trial
