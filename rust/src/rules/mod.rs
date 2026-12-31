@@ -28,6 +28,7 @@ use crate::state::SessionState;
 use std::cell::OnceCell;
 
 pub use custom::custom_rules;
+pub use self_protect::RESTORES;
 
 /// What a rule looks at.
 pub struct Context<'a> {

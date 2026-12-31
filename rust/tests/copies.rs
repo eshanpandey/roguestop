@@ -571,7 +571,13 @@ fn undo_one_line_then_all_of_it_restores_everything_and_removes_nothing() {
     assert_eq!(id_in(&context), id);
     assert_eq!((b.read(".env"), b.read("data/a.csv"), b.read("notes.txt")), ("KEY=1".into(), "a".into(), "n".into()));
     assert_eq!(shown.matches("(put back)").count(), 3, "{shown}");
-    // Twice over changes nothing.
+    // Twice over changes nothing, so there is nothing to approve. With anything else in the command, there is.
+    let project = b.work.display().to_string().replace('\\', "/");
+    let again = format!("\"/x/roguestop\" copies undo {id} 2 --project \"{project}\"");
+    assert_eq!(asked(&b, &again), "");
+    for more in [format!("{again}; roguestop copies undo {id} all --project \"{project}\""), format!("{again} && rm -rf /x"), format!("roguestop copies undo {id} 2")] {
+        assert!(asked(&b, &more).contains("\"ask\"") || asked(&b, &more).contains("\"deny\""), "{more}");
+    }
     let again = b.json(&["copies", "undo", &id, "2"], &[]);
     assert_eq!((again["ok"].clone(), again["restored"].clone(), again["removed"].clone(), again["already"].clone()), (json!(true), json!([]), json!([]), json!([2])));
     assert_eq!(b.read(".env"), "KEY=1");

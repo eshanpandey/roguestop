@@ -10,6 +10,9 @@ use crate::re::{is_match, Regex};
 use crate::shell::paths::guarded;
 use std::path::{Path, PathBuf};
 
+/// The finding for a command that only puts files back.
+pub const RESTORES: &str = "Restores files from RogueStop's saved copies";
+
 const PATH_KEYS: [&str; 13] = ["file_path", "path", "filename", "target", "notebook_path", "target_file", "destination", "dest",
                                "source", "old_path", "new_path", "target_path", "output_path"];
 
@@ -103,7 +106,7 @@ pub fn command(ctx: &Context) -> Vec<Finding> {
             add(Severity::Critical, "Deletes RogueStop's saved copies", segment);
         }
         if !quotes && is_match(restores, segment) {
-            add(Severity::High, "Restores files from RogueStop's saved copies", segment);
+            add(Severity::High, RESTORES, segment);
         }
         if !quotes && is_match(off, segment) {
             add(Severity::High, "Switches RogueStop off", segment);

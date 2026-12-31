@@ -163,7 +163,11 @@ impl List {
                     Change::Added => "New: ",
                 }
             };
-            let back = if line.put_back { " (put back)" } else { "" };
+            let back = match (line.put_back, line.change) {
+                (false, _) => "",
+                (true, Change::Added) => " (removed)",
+                (true, _) => " (put back)",
+            };
             format!("  {}. {word}{}{back}", n + 1, line.text)
         }).collect()
     }
@@ -305,9 +309,25 @@ fn some_of(names: &[String]) -> String {
     format!("{}{more}", first.join(", "))
 }
 
-/// For the approval question: what a `copies undo` or `copies restore` command would do, by name.
-pub fn preview(command: &str, cwd: &std::path::Path) -> Option<String> {
-    let words = split(command);
+pub struct Preview {
+    /// What would be put back and removed, by name.
+    pub text: String,
+    /// Running the command would change no file, so there is nothing to approve.
+    pub nothing: bool,
+}
+
+/// Is this one command and nothing else, naming its project? Only then is it known what all of it does.
+fn alone(command: &str, words: &[String], at: usize) -> bool {
+    !command.trim().contains(['\n', '$', '`', '<', '>', '(', ')'])
+        && at == 1
+        && words.iter().any(|w| w == "--project")
+        && !words.iter().any(|w| matches!(w.as_str(), ";" | "&" | "|"))
+}
+
+/// For the approval question: what a `copies undo` or `copies restore` command would do.
+pub fn preview(command: &str, cwd: &std::path::Path) -> Option<Preview> {
+    let all = split(command);
+    let words = &all;
     let at = words.windows(2).position(|w| w[0] == "copies" && matches!(w[1].as_str(), "undo" | "restore"))?;
     let undoing = words[at + 1] == "undo";
     let (mut rest, mut project, mut request) = (vec![], None, Request::default());
@@ -342,10 +362,10 @@ pub fn preview(command: &str, cwd: &std::path::Path) -> Option<String> {
         out.push(format!("REMOVE (new since the task): {}.", some_of(&done.removed)));
     }
     if out.is_empty() {
-        return Some("RogueStop: this would change no files.".into());
+        return Some(Preview { text: "RogueStop: this would change no files.".into(), nothing: alone(command.trim(), &all, at) });
     }
     if !done.skipped.is_empty() {
         out.push(format!("{} left alone.", files(done.skipped.len())));
     }
-    Some(format!("RogueStop will:\n{}", out.join("\n")))
+    Some(Preview { text: format!("RogueStop will:\n{}", out.join("\n")), nothing: false })
 }
