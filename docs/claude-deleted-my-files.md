@@ -238,6 +238,6 @@ Everything here used made-up files in temporary folders.
 
 - **Windows Server 2025 (Command Prompt and PowerShell), macOS 15 and 26 (bash and zsh), and Linux with git 2.43:** every git recovery above, and the `git clean` limit.
 - **The same Windows and Mac machines:** the script and the search commands, on a small log made in Claude Code's format. On Windows, `rm` in Git Bash, `Remove-Item`, `del` and `rmdir /s` all skipped the Recycle Bin. On macOS, `rm` skipped the Trash.
-- **Real saved Claude Code session logs, on Linux:** an earlier version of the script. All 13 files written under the name searched for came back identical.
+- **Real saved Claude Code session logs, on Linux:** the script. All 13 files written under the name searched for came back identical.
 - **Linux only:** copying a deleted file that was still open.
 - **Not tried, taken from the linked documentation:** rewind, cloud restores, Windows File History, Mac Time Machine, editor history, restoring from the Recycle Bin or Trash, and all recovery software. Windows desktop editions were not tested.
