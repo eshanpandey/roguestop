@@ -251,12 +251,32 @@ def run_case(case: dict, cmds: list[list[str]]) -> dict:
             turn += 1
             got["log"] = box.logged()
             steps.append({"step": i, "event": ev["hook_event_name"], **got})
+            if case.get("apply") and ev["hook_event_name"] == "PreToolUse" and got["d"] != "deny":
+                _apply(box, ev)
             if ev["hook_event_name"] == "PreToolUse" and got["d"] == "deny":
                 after = None
                 break
     out = {"id": case["id"], "steps": steps, "end": box.leftovers()}
     remove(box.root)
     return out
+
+
+def _apply(box: Sandbox, event: dict) -> None:
+    """For replayed sessions: make a file tool's change, so that later calls find the file as it was."""
+    tool, args = event.get("tool_name"), event.get("tool_input") or {}
+    path = args.get("file_path")
+    if tool not in ("Write", "Edit") or not isinstance(path, str):
+        return
+    full = Path(os.path.normpath(path if os.path.isabs(path) else box.repo / path))
+    if box.root not in full.parents:
+        return
+    try:
+        if tool == "Write":
+            _write(full, str(args.get("content", "")))
+        elif args.get("old_string"):
+            _write(full, full.read_text(encoding="utf-8").replace(args["old_string"], str(args.get("new_string", "")), 1))
+    except (OSError, ValueError):
+        pass
 
 
 def load_cases(paths: list[str] | None = None) -> list[dict]:

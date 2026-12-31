@@ -22,4 +22,7 @@ Case files: `harvest.py` writes `tests.jsonl` from the test suite (see its docst
 writes `public`, `sessions`, `paths` and `hard`. `incidents` and `documents` are kept as written.
 The sandbox is `~/rg-parity-work`; its path must not contain "roguestop", which changes the answers.
 
-Not done yet: speed comparison, replayed real sessions (their text will not be committed).
+Speed by check: `python parity/speed.py --ref roguestop --cand rust/target/release/roguestop`.
+
+Real sessions: `python parity/sessions.py` (see its docstring). The session text is public data and is
+not committed.
