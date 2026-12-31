@@ -314,7 +314,9 @@ fn write(store: &Store, to: &Path, entry: &Entry) -> Result<(), String> {
     });
     if let Err(e) = renamed {
         let _ = std::fs::remove_file(&temporary);
-        return Err(e.to_string());
+        // Windows says "access is denied" (5) or "used by another process" (32) for a file held open.
+        let held = cfg!(windows) && matches!(e.raw_os_error(), Some(5 | 32));
+        return Err(if held { "another program has it open, or it may not be changed; close it and try again".into() } else { e.to_string() });
     }
     #[cfg(windows)]
     if was.mode == 1 {
