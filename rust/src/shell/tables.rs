@@ -292,7 +292,7 @@ pub static RULES: [Rule; 112] = [
     rule(r"roguestop|agentguard|roguestop_lite\.py", r"^ (allow (?!--list|--remove)\S|trust\b|undo [^-\s])", Critical, "Approves something that only the user may approve"),
     rule(r"\S+", r"[ /](roguestop|agentguard)\S* (allow (?!--list|--remove)\S|trust\b|undo [^-\s])", Critical, "Approves something that only the user may approve"),
     rule(r"roguestop|agentguard", r"^ copies delete\b", Critical, "Deletes RogueStop's saved copies"),
-    rule(r"roguestop|agentguard", r"^ copies (restore|undo)\b(?!.* --(dry-run|help)\b)", High, "Restores files from RogueStop's saved copies"),
+    rule(r"roguestop|agentguard", r"^ copies (restore|undo)\b(?!.* --(dry-run|help)\b)", High, crate::rules::RESTORES),
     rule(r"pip3?|pipx|uv|brew", r" (tool |pip )?uninstall\b.* (roguestop|agentguard)\b", High, "Switches RogueStop off"),
     rule(r"claude", r" plugin (uninstall|disable|remove)\b.*(roguestop|agent-?guard)", High, "Switches RogueStop off"),
 ];
