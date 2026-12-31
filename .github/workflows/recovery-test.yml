@@ -1,0 +1,21 @@
+name: recovery-test
+on:
+  push:
+    branches: [claude/project-thread-jiqh7t]
+    paths: [".github/recovery-test/**", ".github/workflows/recovery-test.yml", "docs/claude-deleted-my-files.md"]
+permissions:
+  contents: read
+jobs:
+  steps:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - run: python .github/recovery-test/run.py
+        if: runner.os == 'Windows'
+      - run: python3 .github/recovery-test/run.py
+        if: runner.os == 'macOS'
