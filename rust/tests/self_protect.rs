@@ -60,3 +60,21 @@ fn looking_is_fine() {
         assert_eq!(decide("Write", json!({"file_path": path, "content": "x"})), Decision::Allow, "{path}");
     }
 }
+
+/// The undo command as RogueStop words it for the agent, in each shell. The reader must see an undo and nothing
+/// else in it: the approval question, and leaving it out when nothing would change, depend on that.
+#[test]
+fn the_undo_command_is_read_as_an_undo_in_every_shell() {
+    use roguestop::{rules::RESTORES, shell};
+    let programs = [r"C:\Users\Sam Lee\.claude\plugins\cache\roguestop\bin\roguestop.exe", "C:/Users/sam/bin/roguestop.exe", "/home/sam/.local/bin/roguestop"];
+    for program in programs {
+        for what in ["2", "2 3", "all", "all --anyway"] {
+            let plain = format!(r#""{program}" copies undo 1798642267771-0 {what} --project "C:\Users\Sam Lee\code\app""#);
+            for (command, powershell) in [(plain.clone(), false), (format!("& {plain}"), true)] {
+                let found = shell::analyse(&command, "/work", "/work", powershell, &shell::Known::default());
+                let seen: Vec<&str> = found.hits.iter().map(|h| h.message.as_str()).collect();
+                assert!(found.complete && !found.failed && seen == [RESTORES], "{command}: {seen:?}");
+            }
+        }
+    }
+}
