@@ -42,7 +42,11 @@ def reply(req):
         if not found:
             return ("text", "[stand-in] no list was given to me")
         nums = "all" if "all" in p else " ".join(re.findall(r"\d+", p))
-        return ("run", f"{found[-1][0]} {nums} {found[-1][1]}")
+        # Do what the newest text says to do in PowerShell, and nothing it does not say.
+        told = "put & and a space in front" in blob
+        log("TOLD ABOUT &", told)
+        front = "& " if told and STATE["tool"] == "PowerShell" else ""
+        return ("run", f"{front}{found[-1][0]} {nums} {found[-1][1]}")
     if p in COMMANDS:
         return ("run", COMMANDS[p])
     return ("text", "[stand-in] ok")

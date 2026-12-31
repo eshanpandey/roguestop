@@ -81,7 +81,7 @@ class Claude:
         with self.lock:
             return "\n".join(l.rstrip() for l in self.screen.display).rstrip()
 
-    def settle(self, quiet=5, limit=90):
+    def settle(self, quiet=5, limit=30):
         end, last, since = time.time() + limit, None, time.time()
         while time.time() < end:
             time.sleep(0.25)
@@ -192,10 +192,14 @@ def undo_scenario(tag, tool):
         second = (lines(s) or [""])
         check(f"{tag}: undo 2 asks a RogueStop question", question_seen(q), q or "no question")
         if tool == "PowerShell":
-            check(f"{tag}: the command RogueStop hands Claude runs as written in PowerShell", "LITERAL COMMAND FAILED" not in log, log)
+            check(f"{tag}: undo 2 runs first time as RogueStop words it", "LITERAL COMMAND FAILED" not in log and "RESULT error=False" in log, log)
+            check(f"{tag}: undo 2 asks only once", q.count("Put back:") == 1, q)
         check(f"{tag}: undo 2 changed only what line 2 names", len(differ(tidied, tree(root))) >= 1 and all(before.get(k) == v[1] for k, v in differ(tidied, tree(root)).items()), differ(tidied, tree(root)))
         check(f"{tag}: list keeps its numbers and marks line 2", len(second) == 5 and "(put back)" in second[1], second)
-        q, s, log = c.say("undo all of it", f"{tag}-3-undoall")
+        q, s, log = c.say("undo 2", f"{tag}-3-undo2again")
+        check(f"{tag}: undoing line 2 again gets no RogueStop question", "RogueStop will" not in q and "put back files" not in q and "RESULT error=False" in log, q or log)
+        q, s, log = c.say("undo all of it", f"{tag}-4-undoall")
+        check(f"{tag}: undo all runs first time", "LITERAL COMMAND FAILED" not in log and "RESULT error=False" in log, log)
         check(f"{tag}: undo all asks, naming what is put back and removed", "Put back" in q and "REMOVE" in q, q or "no question")
         check(f"{tag}: project identical after undo 2 then undo all", not differ(before, tree(root)), differ(before, tree(root)))
     finally:
