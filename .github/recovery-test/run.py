@@ -17,7 +17,8 @@ def check(name, ok, detail=""):
         failed.append(name)
 
 def sh(shell, command, cwd):
-    p = subprocess.run(SHELLS[shell] + [command], cwd=cwd, capture_output=True, text=True, errors="replace")
+    args = f'cmd /d /s /c "{command}"' if shell == "cmd" else SHELLS[shell] + [command]
+    p = subprocess.run(args, cwd=cwd, capture_output=True, text=True, errors="replace")
     return p.returncode, p.stdout + p.stderr
 
 def git(cwd, *a):
@@ -96,13 +97,13 @@ pythons = ["python"] if WIN else ["python3", "/usr/bin/python3"]
 n = 0
 for s in SHELLS:
     for py in pythons:
-        for wanted in ["report.py", "reporting\\report.py" if WIN else "reporting/report.py", "reporting/report.py"]:
+        for wanted in ["report.py", "reporting\\report.py", "reporting/report.py"]:
             n += 1
             out_dir = ROOT / "recovered files on another drive" / f"run-{n}"
             rc, out = sh(s, f'{py} "{SCRIPT}" "{wanted}" "{out_dir}" "{projects}"', ROOT)
             got = [p.read_bytes().decode("utf-8") for p in out_dir.glob("*__written.txt")] if out_dir.exists() else []
             reads = [p.read_bytes().decode("utf-8") for p in out_dir.glob("*__read.txt")] if out_dir.exists() else []
-            check(f"{s}: script with {py}, searching {wanted}", rc == 0 and got == [body] and reads == [body], out)
+            check(f"{s}: script with {py}, searching {wanted}", rc == 0 and got == [body] and reads == [body.replace("line two", "line 2")] and all(len(p.name) <= 100 for p in out_dir.iterdir()), out + repr((got, reads)))
 
 # No-install search commands (candidates for the page).
 if WIN:

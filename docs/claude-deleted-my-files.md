@@ -112,7 +112,19 @@ cp /proc/PID/fd/NUMBER /path/on/another/drive/name
 
 Claude Code saves each conversation as a `.jsonl` file under `projects` in its data folder. It holds what Claude **wrote**, the old and new text of its **edits**, and what it **read**. It does not hold files Claude never opened, and this is no way to get back photos or other non-text files.
 
-**Without installing anything:** search those `.jsonl` files for the file's name or a line you remember, using your editor. Line breaks appear as `\n`.
+**Without installing anything:** find which logs mention the file, then open them in an editor and search for its name or a line you remember. Line breaks appear as `\n`.
+
+Windows (PowerShell):
+
+```
+Get-ChildItem "$env:USERPROFILE\.claude\projects" -Recurse -Filter *.jsonl | Select-String -SimpleMatch "report.py" -List | ForEach-Object Path
+```
+
+Mac and Linux:
+
+```
+grep -rlF "report.py" ~/.claude/projects
+```
 
 **With Python:** save the script below as `find_in_claude_logs.py` on another drive, then run it with part of the file's name, a **new** output folder on another drive, and your copy of the `projects` folder:
 
@@ -131,14 +143,17 @@ from pathlib import Path
 
 if len(sys.argv) not in (3, 4):
     sys.exit("use: python find_in_claude_logs.py NAME-OR-PART-OF-PATH OUTPUT-FOLDER [LOG-FOLDER]")
-wanted, out = sys.argv[1].lower(), Path(sys.argv[2])
+def plain(p):
+    return p.lower().replace("\\", "/")
+
+wanted, out = plain(sys.argv[1]), Path(sys.argv[2])
 logs = Path(sys.argv[3]) if len(sys.argv) == 4 else Path.home() / ".claude" / "projects"
 found = 0
 
 def save(path, when, kind, text):
     global found
     found += 1
-    name = re.sub(r"[^A-Za-z0-9._-]+", "_", path)[-120:]
+    name = re.sub(r"[^A-Za-z0-9._-]+", "_", path)[-60:]
     stamp = re.sub(r"[^0-9T]", "", when)
     out.mkdir(parents=True, exist_ok=True)
     with open(out / f"{name}__{stamp}__{found}__{kind}.txt", "x", encoding="utf-8", errors="replace", newline="") as f:
@@ -159,7 +174,7 @@ for log in logs.rglob("*.jsonl"):
             if b.get("type") == "tool_use":
                 args = b.get("input") or {}
                 path = str(args.get("file_path", ""))
-                if wanted not in path.lower():
+                if wanted not in plain(path):
                     continue
                 if b.get("name") == "Write":
                     save(path, when, "written", args.get("content", ""))
@@ -189,7 +204,7 @@ VS Code: open the Command Palette and run [**Local History: Find Entry to Restor
 
 ## Recycle Bin and Trash
 
-Look, but do not be surprised if it is empty. `rm`, PowerShell's `Remove-Item` and `rmdir /s` do not use it.
+Look, but do not be surprised if it is empty. `rm` (including in Git Bash), PowerShell's `Remove-Item`, `del` and `rmdir /s` do not use it.
 
 ## Recovery software
 
