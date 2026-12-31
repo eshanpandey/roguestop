@@ -22,6 +22,15 @@ fn say(f: &Finding) -> Said {
             choose: "Choose No if you're not sure what it does.",
         };
     }
+    if f.message == "Restores files from RogueStop's saved copies" {
+        let verb = "put back files from a saved copy";
+        return Said { ask: format!("{WHO} wants to {verb}."), clause: format!("it would {verb}."),
+                      lost: "A copy of the files as they are now is taken first.", choose: "Choose No if you didn't ask for this." };
+    }
+    if (f.rule_id == "scope_violation" || f.rule_id == "destructive_command") && f.message.contains("RogueStop's own") {
+        let verb = "change RogueStop's own settings or records";
+        return Said { ask: format!("{WHO} wants to {verb}."), clause: format!("it would {verb}."), lost: "That could switch off these questions.", choose };
+    }
     if f.rule_id == "permission_bypass" {
         let verb = "start another AI with its safety questions switched off";
         return Said { ask: format!("{WHO} wants to {verb}."), clause: format!("it would {verb}."), lost: "Nothing would ask you before it acts.", choose };

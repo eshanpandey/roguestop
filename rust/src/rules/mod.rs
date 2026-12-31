@@ -13,6 +13,7 @@ mod production;
 pub mod result;
 mod runaway;
 mod scope;
+mod self_protect;
 mod supply_chain;
 mod tainted;
 mod unsafe_deserialization;
@@ -22,6 +23,7 @@ use crate::policy::Policy;
 use crate::state::SessionState;
 
 pub use custom::custom_rules;
+pub use self_protect::RESTORES;
 
 /// What a rule looks at. The shell analysis, cached per call, is added here by W2.
 pub struct Context<'a> {

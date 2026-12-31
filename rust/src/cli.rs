@@ -27,6 +27,7 @@ pub fn run(args: Vec<OsString>) -> i32 {
         Some("check") => commands::check::run(rest),
         Some("allow") => commands::allow::run(rest),
         Some("undo") => commands::undo::run(rest),
+        Some("copies") => commands::copies::run(rest),
         Some("trust") => commands::trust::run(rest),
         Some("setup" | "uninstall" | "install" | "doctor" | "init") => commands::setup::run(&args),
         Some("log" | "verify" | "tail" | "report" | "status" | "rules" | "replay") => commands::log::run(&args),

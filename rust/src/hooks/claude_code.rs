@@ -2,6 +2,9 @@
 
 use super::{unchecked_verdict, Adapter, Known, Reply};
 use crate::audit::AuditLog;
+use crate::copies::hook as copies;
+use crate::copies::list;
+use crate::rules::RESTORES;
 use crate::engine::Engine;
 use crate::models::{flatten, Decision, ToolCall, Verdict};
 use crate::state::FileStateStore;
@@ -36,6 +39,15 @@ fn notice(out: Option<Value>, problems: &[String]) -> Reply {
     Reply { stdout: out.map(|v| pyjson::dumps(&v)), ..Reply::default() }
 }
 
+/// Add text for the user that is not a problem.
+fn said(reply: Reply, text: Option<String>) -> Reply {
+    let Some(text) = text else { return reply };
+    let mut out: Value = reply.stdout.as_deref().and_then(|s| serde_json::from_str(s).ok()).unwrap_or_else(|| json!({}));
+    let before = out.get("systemMessage").and_then(Value::as_str).map(|s| format!("{s}\n\n")).unwrap_or_default();
+    out["systemMessage"] = format!("{before}{text}").into();
+    Reply { stdout: Some(pyjson::dumps(&out)), ..reply }
+}
+
 fn event_name(event: &Value) -> String {
     text_of(event, "hook_event_name", "PreToolUse")
 }
@@ -58,11 +70,33 @@ impl Adapter for ClaudeCode {
             "UserPromptSubmit" => {
                 let mut problems = engine.policy.warnings.clone();
                 problems.extend(engine.observe_user(&call.session_id, &text_of(event, "prompt", "")));
-                notice(None, &problems)
+                if !engine.policy.undo {
+                    return notice(None, &problems);
+                }
+                let (unseen, context) = copies::last_list(call.cwd.as_deref(), &call.session_id);
+                problems.extend(copies::before_task(call.cwd.as_deref(), &call.session_id));
+                let out = context.map(|c| json!({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": c}}));
+                said(notice(out, &problems), unseen)
             }
             "PreToolUse" => {
                 let verdict = engine.evaluate(&call);
-                notice(decision(&verdict), &verdict.problems)
+                let mut problems = verdict.problems.clone();
+                if engine.policy.undo && verdict.decision != Decision::Block {
+                    problems.extend(copies::before_change(call.cwd.as_deref(), &call.session_id, &call.tool));
+                }
+                let mut answer = decision(&verdict);
+                let mut nothing_to_approve = false;
+                // Say by name what an undo would do, before the user agrees to it.
+                if let (Some(answer), true) = (answer.as_mut(), verdict.decision == Decision::Ask) {
+                    let command = call.args.get("command").and_then(Value::as_str).unwrap_or_default();
+                    let cwd = std::path::Path::new(call.cwd.as_deref().unwrap_or("."));
+                    if let Some(preview) = list::preview(command, cwd) {
+                        nothing_to_approve = preview.nothing && verdict.findings.iter().all(|f| f.message == RESTORES);
+                        let why = &mut answer["hookSpecificOutput"]["permissionDecisionReason"];
+                        *why = format!("{}\n\n{}", preview.text, why.as_str().unwrap_or_default()).into();
+                    }
+                }
+                notice(answer.filter(|_| !nothing_to_approve), &problems)
             }
             "PostToolUse" => {
                 let verdict = engine.observe(&call, event.get("tool_response").unwrap_or(&Value::Null));
@@ -74,6 +108,13 @@ impl Adapter for ClaudeCode {
                         f.evidence),
                 }}));
                 notice(warning, &verdict.problems)
+            }
+            "SessionStart" => {
+                let problems: Vec<String> = engine.policy.undo.then(|| copies::on_open(call.cwd.as_deref(), &call.session_id)).flatten().into_iter().collect();
+                notice(None, &problems)
+            }
+            "Stop" => {
+                said(Reply::default(), engine.policy.undo.then(|| copies::after_task(call.cwd.as_deref(), &call.session_id)).flatten())
             }
             _ => Reply::default(),
         }

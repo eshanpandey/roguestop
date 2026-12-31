@@ -29,3 +29,7 @@ jobs:
       - name: Hook start-up time
         run: python rust/bench/startup.py
         shell: bash
+      - name: Project copy time and disk use
+        run: python rust/bench/copies.py rust/target/release/roguestop${{ runner.os == 'Windows' && '.exe' || '' }} small medium large huge
+        shell: bash
+        timeout-minutes: 30

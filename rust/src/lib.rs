@@ -8,6 +8,7 @@ pub mod audit;
 pub mod big_deletes;
 pub mod cli;
 pub mod commands;
+pub mod copies;
 pub mod embedded;
 pub mod engine;
 pub mod gitstate;
