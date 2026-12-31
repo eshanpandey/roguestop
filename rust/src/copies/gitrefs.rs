@@ -80,7 +80,7 @@ pub fn lines(store: &Store, changes: &Changes) -> Vec<Line> {
         }
         let paths: Vec<String> = wanted.into_iter().filter(|p| changed.contains(p.as_str())).collect();
         if !paths.is_empty() {
-            out.push(Line { change, text, paths });
+            out.push(Line { change, text, paths, copy: String::new(), put_back: false });
         }
     }
     out

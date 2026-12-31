@@ -357,7 +357,12 @@ impl Store {
         let newest = headers.pop().map(|h| h.id);
         headers = self.headers();
         let task = headers.iter().rev().find(|h| matches!(h.reason.as_str(), "prompt" | "manual")).map(|h| h.id.clone());
-        let stays = |h: &Header| Some(&h.id) == newest.as_ref() || Some(&h.id) == task.as_ref();
+        // So do those the latest list can still undo from, which an undo's own copy must not push out.
+        let listed = std::fs::read_dir(&self.dir).into_iter().flatten().flatten().map(|f| f.path())
+            .filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("list-")))
+            .max().and_then(|p| super::list::List::load(self, p.file_stem()?.to_str()?.strip_prefix("list-")?));
+        let listed: HashSet<String> = listed.into_iter().flat_map(|l| l.lines.into_iter().map(|line| line.copy)).collect();
+        let stays = |h: &Header| Some(&h.id) == newest.as_ref() || Some(&h.id) == task.as_ref() || listed.contains(&h.id);
         let mut keep: Vec<Header> = headers.into_iter().filter(|h| h.time >= oldest || stays(h)).collect();
         loop {
             self.drop_all_but(&keep);

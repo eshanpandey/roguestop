@@ -151,6 +151,23 @@ fn parent(path: &str) -> impl Iterator<Item = &str> {
     path.match_indices('/').map(|(i, _)| &path[..i])
 }
 
+/// Those of `paths` that are not as they were in copy `id`.
+pub fn not_as_before(store: &Store, id: &str, paths: &[String]) -> Result<Vec<String>, String> {
+    let base = find(store, Some(id))?;
+    let before = store.entries(&base).map_err(|e| format!("that copy could not be read ({e})"))?;
+    let by_path: HashMap<&str, &Entry> = before.iter().map(|e| (e.found.path.as_str(), e)).collect();
+    Ok(paths.iter().filter(|p| !matches_entry(&store.root, p, by_path.get(p.as_str()).copied(), base.time)).cloned().collect())
+}
+
+/// What has been put back since copy `id` was taken.
+pub fn restored_since(store: &Store, id: &str) -> HashSet<String> {
+    let log = std::fs::read_to_string(store.dir.join("restores.jsonl")).unwrap_or_default();
+    log.lines().filter_map(|l| serde_json::from_str::<Value>(l).ok())
+        .filter(|v| v.get("before").and_then(Value::as_str).is_some_and(|before| before > id))
+        .filter_map(|v| v.get("paths").and_then(Value::as_array).cloned()).flatten()
+        .filter_map(|p| p.as_str().map(String::from)).collect()
+}
+
 pub fn changes(store: &Store, id: Option<&str>, limits: &Limits) -> Result<Changes, String> {
     let base = find(store, id)?;
     let fail = |e: std::io::Error| format!("that copy could not be read ({e})");
@@ -227,6 +244,8 @@ pub struct Outcome {
     pub failed: Vec<(String, String)>,
     /// What the copy never held, so nothing is known about it.
     pub not_saved: Vec<String>,
+    /// Lines of the list that `undo` was asked for and that are back already.
+    pub already: Vec<usize>,
 }
 
 fn selected(path: &str, wanted: &[String]) -> bool {
@@ -423,5 +442,11 @@ pub fn restore(store: &Store, id: &str, request: &Request, limits: &Limits) -> R
         }
     }
     let _ = store.take("after-restore", &pair, limits);
+    let paths: Vec<&String> = out.restored.iter().chain(&out.removed).collect();
+    if !paths.is_empty() {
+        // So that the list of changes can tell putting back from the agent's work.
+        let _ = home::private(&store.dir.join("restores.jsonl"), std::fs::OpenOptions::new().append(true))
+            .and_then(|mut log| writeln!(log, "{}", json!({"before": out.undo_id, "paths": paths})));
+    }
     Ok(out)
 }

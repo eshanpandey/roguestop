@@ -9,6 +9,7 @@ use super::Limits;
 use crate::home;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
+use std::collections::HashSet;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -108,7 +109,7 @@ pub fn after_task(cwd: Option<&str>, session: &str) -> Option<String> {
         return None;
     }
     let ending = file(&store, "ending", session);
-    let _ = std::fs::remove_file(file(&store, "last", session));
+    let _ = std::fs::remove_file(file(&store, "fresh", session));
     if let Err(e) = put(&ending, "").and_then(|()| detached(&root, session, "stop")) {
         let _ = std::fs::remove_file(&ending);
         return Some(format!("RogueStop could not record how this task ended: {e}"));
@@ -118,14 +119,15 @@ pub fn after_task(cwd: Option<&str>, session: &str) -> Option<String> {
         std::thread::sleep(Duration::from_millis(20));
     }
     // Not ready: it is shown with the next prompt instead.
-    show(&store, session, "shown")
+    // Only a list that this turn made or changed is shown again.
+    file(&store, "fresh", session).exists().then(|| show(&store, session, "shown")).flatten()
 }
 
 /// The list of the last task's changes, if it has not been given to this audience yet.
 fn show(store: &Store, session: &str, audience: &str) -> Option<String> {
     let copy = std::fs::read_to_string(file(store, "last", session)).ok()?;
     let list = List::load(store, &copy)?;
-    once(&store.dir, audience, session, &copy)?;
+    once(&store.dir, audience, session, &list.text())?;
     Some(match audience {
         "shown" => list.text(),
         _ => {
@@ -152,8 +154,26 @@ fn write_list(store: &Store, session: &str) {
     let Some(task) = own[since..].iter().find(|h| h.reason == "prompt") else { return };
     let Ok(changes) = restore::changes(store, Some(&task.id), &Limits::from_env()) else { return };
     let list = list::build(&changes, gitrefs::lines(store, &changes), &|folder| store.root.join(folder).is_dir());
+    // Putting things back is not a new task: the list the user read keeps its numbers, and only what
+    // the agent changed besides gets lines of its own.
+    let restored = restore::restored_since(store, &task.id);
+    let earlier = std::fs::read_to_string(file(store, "last", session)).ok().and_then(|id| List::load(store, &id));
+    let list = match earlier {
+        Some(mut earlier) if !restored.is_empty() => {
+            let mut changes = changes;
+            let listed: HashSet<&String> = earlier.lines.iter().flat_map(|l| &l.paths).collect();
+            changes.items.retain(|i| !restored.contains(&i.path) && !listed.contains(&i.path));
+            let mut later = list::build(&changes, gitrefs::lines(store, &changes), &|folder| store.root.join(folder).is_dir());
+            later.incomplete = false;
+            earlier.add(later);
+            earlier.refresh(store);
+            earlier
+        }
+        _ => list,
+    };
     if !list.is_empty() && list.save(store).is_ok() {
         let _ = put(&file(store, "last", session), &list.copy);
+        let _ = put(&file(store, "fresh", session), "");
     }
 }
 
