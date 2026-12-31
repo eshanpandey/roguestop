@@ -575,6 +575,7 @@ fn undo_one_line_then_all_of_it_restores_everything_and_removes_nothing() {
     let project = b.work.display().to_string().replace('\\', "/");
     let again = format!("\"/x/roguestop\" copies undo {id} 2 --project \"{project}\"");
     assert_eq!(asked(&b, &again), "");
+    assert_eq!(asked(&b, &format!("& {again}")), "");
     for more in [format!("{again}; roguestop copies undo {id} all --project \"{project}\""), format!("{again} && rm -rf /x"), format!("roguestop copies undo {id} 2")] {
         assert!(asked(&b, &more).contains("\"ask\"") || asked(&b, &more).contains("\"deny\""), "{more}");
     }
