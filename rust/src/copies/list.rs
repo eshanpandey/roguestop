@@ -163,7 +163,11 @@ impl List {
                     Change::Added => "New: ",
                 }
             };
-            let back = if line.put_back { " (put back)" } else { "" };
+            let back = match (line.put_back, line.change) {
+                (false, _) => "",
+                (true, Change::Added) => " (removed)",
+                (true, _) => " (put back)",
+            };
             format!("  {}. {word}{}{back}", n + 1, line.text)
         }).collect()
     }
