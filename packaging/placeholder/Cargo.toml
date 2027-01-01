@@ -1,0 +1,16 @@
+[package]
+name = "roguestop"
+version = "0.5.1"
+edition = "2021"
+publish = false
+
+# Stands in for rust/ until the real program builds. It checks nothing useful.
+[[bin]]
+name = "roguestop"
+path = "src/main.rs"
+
+[profile.release]
+strip = true
+lto = true
+
+[workspace]

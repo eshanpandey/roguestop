@@ -1,0 +1,52 @@
+{
+  "description": "RogueStop: records the user's intent, checks each tool call before it runs, and scans tool output for injected instructions.",
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/native/roguestop",
+            "args": [
+              "hook",
+              "claude-code"
+            ],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/native/roguestop",
+            "args": [
+              "hook",
+              "claude-code"
+            ],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/native/roguestop",
+            "args": [
+              "hook",
+              "claude-code"
+            ],
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

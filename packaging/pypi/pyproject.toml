@@ -1,0 +1,17 @@
+# Wheels that carry the Rust program, for people who installed with pip, pipx or uv.
+# Same project name and same `roguestop` command as the Python releases, so an upgrade
+# keeps their hooks working. Not used by release.yml, and nothing here is published.
+[build-system]
+requires = ["maturin>=1.9,<2"]
+build-backend = "maturin"
+
+[project]
+name = "roguestop"
+dynamic = ["version"]
+description = "Detect and stop rogue AI agent behaviour: a runtime guard for Claude Code, MCP clients and custom agents."
+license = "Apache-2.0"
+requires-python = ">=3.8"
+
+[tool.maturin]
+bindings = "bin"
+manifest-path = "../../rust/Cargo.toml"
